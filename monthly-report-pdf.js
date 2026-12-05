@@ -27,8 +27,10 @@ button.addEventListener('click',async()=>{
    pagebreak:{mode:['css','legacy'],before:['.student-report.next-student'],avoid:['tr','.student-meta']}
   };
   button.textContent='Generating PDF…';
-  await window.html2pdf().set(options).from(target).save();
-  button.textContent='PDF generated';
+  const pdfUrl=await window.html2pdf().set(options).from(target).outputPdf('bloburl');
+  // iOS Safari handles a PDF blob URL more reliably than the download attribute.
+  window.location.href=pdfUrl;
+  button.textContent='Opening PDF…';
  }catch(e){
   console.error('Monthly report PDF generation failed',e);
   alert('PDF could not be downloaded: '+(e&&e.message?e.message:'Unknown error')+'. Please try again.');
