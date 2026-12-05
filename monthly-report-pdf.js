@@ -22,8 +22,8 @@ button.addEventListener('click',async()=>{
    margin:9,
    filename:'Monthly-Quran-Progress-'+month+'.pdf',
    image:{type:'jpeg',quality:0.96},
-   html2canvas:{scale:1.35,useCORS:true,allowTaint:false,backgroundColor:'#ffffff',scrollY:0,windowWidth:Math.max(target.scrollWidth,document.documentElement.clientWidth)},
-   jsPDF:{unit:'mm',format:'a4',orientation:'landscape',compress:true},
+   html2canvas:{scale:1.35,useCORS:true,allowTaint:false,backgroundColor:'#ffffff',scrollY:0,windowWidth:794},
+   jsPDF:{unit:'mm',format:'a4',orientation:'portrait',compress:true},
    pagebreak:{mode:['css','legacy'],before:['.student-report.next-student'],avoid:['tr','.student-meta']}
   };
   button.textContent='Generating PDF…';
