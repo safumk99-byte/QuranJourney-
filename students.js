@@ -38,38 +38,72 @@ async function downloadMonthlyProgress(){
    const ai=rollOrder.findIndex(n=>n.toLowerCase()===a.name.trim().toLowerCase()),bi=rollOrder.findIndex(n=>n.toLowerCase()===b.name.trim().toLowerCase());
    return (ai<0?999:ai)-(bi<0?999:bi)||(a.name||'').localeCompare(b.name||'');
   });
-  const results=await Promise.all(ordered.map(async(s,index)=>{
-   const [readings,attendance]=await Promise.all([
+  const holidays=await window.QuranJourneyAuth.api('/calendar/holidays').catch(()=>[]);
+  const results=await Promise.all(ordered.map(async s=>{
+   const [readingRows,attendanceRows]=await Promise.all([
     window.QuranJourneyAuth.api('/students/'+encodeURIComponent(s.apiId)+'/reading'),
     window.QuranJourneyAuth.api('/students/'+encodeURIComponent(s.apiId)+'/attendance')
    ]);
-   const rows=(Array.isArray(readings)?readings:[]).filter(e=>monthlyReportDate(e.date||e.entry_date).slice(0,7)===month)
+   const entries=(Array.isArray(readingRows)?readingRows:[]).filter(e=>monthlyReportDate(e.date||e.entry_date).slice(0,7)===month)
     .sort((a,b)=>monthlyReportDate(a.date||a.entry_date).localeCompare(monthlyReportDate(b.date||b.entry_date))||Number(a.id)-Number(b.id));
-   const att=Array.isArray(attendance)?attendance:[];
-   const dates=[...new Set(rows.map(e=>monthlyReportDate(e.date||e.entry_date)))];
-   const entries=rows.length?rows.map(e=>({date:monthlyReportDate(e.date||e.entry_date),lesson:reportRange(e)||e.new_lesson||'—',pages:reportPageLabel(e.pages),recent:(reportRange(e,'recent_')||e.recent_revision||'—')+(Number(e.recent_pages)>0?' ('+reportPageLabel(e.recent_pages)+')':''),general:(reportRange(e,'general_')||e.general_revision||'—')+(Number(e.general_pages)>0?' ('+reportPageLabel(e.general_pages)+')':''),remarks:e.remarks||'—',points:Math.round((Number(e.pages)||0)*10)+(Number(e.recent_pages)||0)+(Number(e.general_pages)||0)})):[{date:'—',lesson:'No progress recorded this month',pages:'—',recent:'—',general:'—',remarks:'—',points:0}];
-   return {student:s,roll:String(rollOrder.findIndex(n=>n.toLowerCase()===s.name.trim().toLowerCase())+1).padStart(2,'0'),entries,attendance:att};
+   return {student:s,entries,attendance:Array.isArray(attendanceRows)?attendanceRows:[]};
   }));
-  const flat=[];
-  for(const result of results){
-   for(const e of result.entries){
-    const a=result.attendance.filter(x=>String(x.date||'').slice(0,10)===e.date);
+  const escHtml=v=>esc(v??'—');
+  const pageLabel=v=>{
+   const n=Math.max(0,Number(v)||0),whole=Math.floor(n),fraction=Math.round((n-whole)*4),fractionLabel=['','¼','½','¾'][fraction];
+   return (whole?String(whole):'')+fractionLabel+' '+(n===1?'page':'pages');
+  };
+  const dateOf=v=>String(v||'').slice(0,10);
+  const studentSections=results.map((result,index)=>{
+   const s=result.student,entries=result.entries,attendance=result.attendance;
+   const first=month+'-01',[year,monthNumber]=month.split('-').map(Number),last=new Date(year,monthNumber,0).getDate(),lastDate=month+'-'+String(last).padStart(2,'0');
+   const latestRecorded=[...entries.map(e=>dateOf(e.date||e.entry_date)),...attendance.map(a=>dateOf(a.date))].filter(d=>d>=first&&d<=lastDate).sort().slice(-1)[0]||today();
+   const visibleThrough=(latestRecorded>today()?latestRecorded:today())<lastDate?(latestRecorded>today()?latestRecorded:today()):lastDate;
+   const journeyStart=dateOf(s.journeyStartDate||s.createdAt)||first;
+   const otherStart=[...entries.map(e=>dateOf(e.date||e.entry_date)),...attendance.map(a=>dateOf(a.date))].filter(Boolean).sort()[0]||first;
+   const from=(journeyStart||otherStart)>first?(journeyStart||otherStart):first;
+   const dates=[];
+   if(from<=visibleThrough){for(let d=new Date(from+'T12:00:00');d<=new Date(visibleThrough+'T12:00:00');d.setDate(d.getDate()+1))dates.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'))}
+   const groups=new Map();
+   for(const e of entries){const d=dateOf(e.date||e.entry_date);if(!groups.has(d))groups.set(d,[]);groups.get(d).push(e)}
+   const studentHolidays=(Array.isArray(holidays)?holidays:[]).filter(h=>!h.class_name||String(h.class_name).trim().toLowerCase()===String(s.className||'').trim().toLowerCase());
+   const stack=values=>values.length?values.map(v=>'<span class="daily-entry-item">'+escHtml(v)+'</span>').join(''):'—';
+   const attendanceForDate=date=>{
+    const rows=attendance.filter(a=>dateOf(a.date)===date).sort((a,b)=>Number(a.period||0)-Number(b.period||0));
+    if(!rows.length)return '—';
     const labels={present:'Present',late:'Late',absent:'Absent',leave:'Leave'};
-    const attendance=a.length?a.sort((x,y)=>Number(x.period||0)-Number(y.period||0)).map(x=>'P'+(x.period||1)+': '+(labels[String(x.status||'').toLowerCase()]||x.status)).join(' · '):'—';
-    flat.push({...e,student:result.student,roll:result.roll,attendance});
-   }
-  }
-  const totalEntries=flat.filter(r=>r.date!=='—').length,studentsWithProgress=results.filter(r=>r.entries[0]?.date!=='—').length;
-  const chunks=[];for(let i=0;i<flat.length;i+=10)chunks.push(flat.slice(i,i+10));
-  const escape=v=>esc(v??'—');
-  const pages=chunks.map((chunk,index)=>{
-   const body=chunk.map(r=>'<tr><td class="roll">'+(r.roll==='00'?'—':r.roll)+'</td><td class="student"><strong>'+escape(r.student.name)+'</strong><small>'+escape(r.student.className||'Unassigned class')+'</small></td><td>'+escape(r.date)+'</td><td>'+escape(r.lesson)+'</td><td>'+escape(r.pages)+'</td><td>'+escape(r.recent)+'</td><td>'+escape(r.general)+'</td><td>'+escape(r.attendance)+'</td><td>'+escape(r.remarks)+'</td><td class="points">'+r.points+'</td></tr>').join('');
-   return '<section class="pdf-page"><img class="college-header" src="https://safumk99-byte.github.io/QuranJourney-/assets/hifz%20header.png" crossorigin="anonymous" alt=""><header><h1>Monthly Quran Progress Report</h1><p>'+escape(month)+' · Roll-number order · All students</p></header>'+(index===0?'<div class="stats"><div>Total Students<strong>'+results.length+'</strong></div><div>Students with Progress<strong>'+studentsWithProgress+'</strong></div><div>Progress Entries<strong>'+totalEntries+'</strong></div></div>':'')+'<table><thead><tr><th>Roll</th><th>Student</th><th>Date</th><th>New Lesson</th><th>Pages</th><th>Recent Revision</th><th>General Revision</th><th>Attendance</th><th>Remarks</th><th>Points</th></tr></thead><tbody>'+body+'</tbody></table><footer>Quran Journey · Monthly progress · Page '+(index+1)+' of '+chunks.length+'</footer></section>';
+    return rows.map(a=>{const p=Number(a.period),prefix=Number.isFinite(p)&&p>0?'P'+p+': ':'';return prefix+(labels[String(a.status||'').toLowerCase()]||String(a.status||'Unknown'))}).map(escHtml).join(' · ');
+   };
+   const statusForDate=(date,hasReading)=>{
+    const hs=studentHolidays.filter(h=>dateOf(h.date||h.holiday_date)===date),weekday=new Date(date+'T12:00:00').getDay();
+    if(weekday===5)return {label:'Holiday',detail:hs.map(h=>h.reason||h.category).filter(Boolean).join(' | ')||'Friday'};
+    if(hs.length)return {label:'No-Class Day',detail:hs.map(h=>h.reason||h.category).filter(Boolean).join(' | ')||'No-class day'};
+    const rows=attendance.filter(a=>dateOf(a.date)===date);
+    if(rows.length){const states=rows.map(a=>String(a.status||'').toLowerCase());if(states.some(x=>x==='present'||x==='late'))return {label:hasReading?'Recited':'Not Recited',detail:''};if(states.every(x=>x==='absent'))return {label:'Absent',detail:''};if(states.every(x=>x==='leave'))return {label:'Leave',detail:''};return {label:'No Attendance Record',detail:''}}
+    return {label:hasReading?'Recited':'No Attendance Record',detail:''};
+   };
+   const tableRows=dates.map(date=>{
+    const items=groups.get(date)||[];
+    const newLessons=items.map(e=>reportRange(e)||e.new_lesson||'').filter(Boolean);
+    const newPages=items.filter(e=>Number(e.pages)>0).map(e=>pageLabel(e.pages));
+    const recent=items.map(e=>{const range=reportRange(e,'recent_')||e.recent_revision||'';return range+(Number(e.recent_pages)>0?' · '+pageLabel(e.recent_pages):'')}).filter(v=>v&&v!=='—');
+    const general=items.map(e=>{const range=reportRange(e,'general_')||e.general_revision||'';return range+(Number(e.general_pages)>0?' · '+pageLabel(e.general_pages):'')}).filter(v=>v&&v!=='—');
+    const remarks=items.map(e=>e.remarks||'').filter(Boolean);
+    const status=statusForDate(date,items.length>0);
+    const points=items.reduce((sum,e)=>sum+Math.round((Number(e.pages)||0)*10)+(Number(e.recent_pages)||0)+(Number(e.general_pages)||0),0);
+    const statusHtml='<strong class="daily-status">'+escHtml(status.label)+'</strong>'+(status.detail?'<small class="daily-status-reason">'+escHtml(status.detail)+'</small>':'');
+    return '<tr><td>'+escHtml(date)+'</td><td>'+stack(newLessons)+'</td><td>'+stack(newPages)+'</td><td>'+stack(recent)+'</td><td>'+stack(general)+'</td><td>'+attendanceForDate(date)+'</td><td>'+statusHtml+'</td><td>'+stack(remarks)+'</td><td><strong>'+points+'</strong></td></tr>';
+   }).join('');
+   const pct=Math.min(100,Math.round((Number(s.completedPages)||0)/(Number(s.totalPages)||604)*100));
+   const roll=rollOrder.findIndex(n=>n.toLowerCase()===s.name.trim().toLowerCase())+1;
+   const rollLabel=roll>0?String(roll).padStart(2,'0'):'—';
+   const noRows='<tr><td colspan="9">No dates available for this student in the selected month.</td></tr>';
+   return '<section class="student-report'+(index?' next-student':'')+'"><img class="college-header" src="https://safumk99-byte.github.io/QuranJourney-/assets/hifz%20header.png" alt="Manshau Thahfeezul Quran College"><header><h1>Monthly Quran Progress Report</h1><p>'+escHtml(month)+' · Roll-number order · All students</p></header><div class="student-meta"><strong>Roll No. '+rollLabel+'</strong><strong>'+escHtml(s.name)+'</strong><span>'+escHtml(s.className||'Unassigned class')+'</span><span>Overall Quran Progress: '+(Number(s.completedPages)||0)+' / '+(Number(s.totalPages)||604)+' pages ('+pct+'%)</span></div><table class="daily-history"><caption>Daily Reading Table · '+escHtml(s.name)+'</caption><thead><tr><th>Date</th><th>New Lesson</th><th>New Lesson Pages</th><th>Recent Revision</th><th>General Revision</th><th>Attendance</th><th>Daily Status / No-Class Reason</th><th>Remarks</th><th>Points</th></tr></thead><tbody>'+(tableRows||noRows)+'</tbody></table><footer>Quran Journey · Monthly progress · '+escHtml(s.name)+'</footer></section>';
   }).join('');
   const w=window.open('','_blank');
   if(!w){alert('Please allow pop-ups to prepare the PDF.');return}
   w.document.open();
-  w.document.write('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Monthly Quran Progress Report</title><style>*{box-sizing:border-box}body{margin:0;background:#eef3f7;font:11px Arial,sans-serif;color:#193b2f}.mobile-report-toolbar{position:sticky;top:0;z-index:20;padding:12px;text-align:center;background:#f1f7f3;border-bottom:1px solid #d5e4da}.mobile-report-toolbar button{border:0;border-radius:8px;padding:12px 20px;min-height:44px;background:#087e68;color:#fff;font-weight:700;font-size:15px}.pdf-page{width:1122px;height:794px;overflow:hidden;background:#fff;margin:18px auto;padding:28px 32px;position:relative;display:flex;flex-direction:column}.college-header{display:block;width:100%;height:72px;object-fit:contain;object-position:left center;margin:0 0 8px}header{border-bottom:2px solid #08745b;padding-bottom:7px;margin-bottom:8px}h1{font-size:19px;color:#075b45;margin:0 0 4px}p{color:#62786d;margin:2px 0;font-size:10px}.stats{display:flex;gap:9px;margin:5px 0 8px}.stats div{flex:1;border:1px solid #dce9e2;background:#f3faf5;padding:6px 9px;border-radius:6px;font-size:9px}.stats strong{display:block;color:#08745b;font-size:14px;margin-top:2px}table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:8px}th{background:#e5f4eb;color:#174b38;text-align:left;text-transform:uppercase;font-size:7px;letter-spacing:.02em}th,td{border:1px solid #d5e4da;padding:5px 4px;vertical-align:top;overflow-wrap:anywhere;line-height:1.25}tbody tr{break-inside:avoid}tbody tr:nth-child(even){background:#fbfefc}.roll,.points{text-align:center;font-weight:bold;color:#08745b}.student strong{display:block}.student small{display:block;font-size:7px;color:#71867b;margin-top:2px}footer{margin-top:auto;padding-top:7px;color:#7b8d83;font-size:8px;text-align:right}@media(max-width:700px){#pdfPages{overflow-x:auto}.pdf-page{margin:0 0 12px;transform-origin:top left;transform:scale(.36);margin-bottom:-500px}}@media print{body{background:#fff}.mobile-report-toolbar{display:none}.pdf-page{margin:0;page-break-after:always;break-after:page}@page{size:A4 landscape;margin:0}}</style></head><body data-report-month="'+escape(month)+'"><div class="mobile-report-toolbar"><button id="downloadMonthlyReportPdf" type="button">Download PDF</button><p>'+results.length+' students · '+totalEntries+' progress entries · '+chunks.length+' pages</p></div><div id="pdfPages">'+pages+'</div><script src="./monthly-report-pdf.js?v=20261205"></script></body></html>');
+  w.document.write('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Monthly Quran Progress Report</title><style>*{box-sizing:border-box}body{margin:18px;background:#fff;font:11px Arial,sans-serif;color:#193b2f}.student-report{width:100%;background:#fff}.student-report.next-student{break-before:page;page-break-before:always}.college-header{display:block;width:100%;height:auto;max-height:100px;object-fit:contain;object-position:center;margin:0 0 10px}header{border-bottom:2px solid #08745b;padding-bottom:7px;margin-bottom:8px}h1{font-size:19px;color:#075b45;margin:0 0 4px}header p{color:#62786d;margin:2px 0;font-size:10px}.student-meta{display:flex;flex-wrap:wrap;gap:7px 18px;align-items:center;padding:7px 0 9px;color:#254b3d}.student-meta strong{font-size:11px}.student-meta span{font-size:10px;color:#526b5e}.daily-history{width:100%;border-collapse:collapse;table-layout:fixed;font-size:9px}.daily-history caption{caption-side:top;text-align:left;color:#62786d;font-size:10px;padding:0 0 7px}.daily-history th,.daily-history td{border:1px solid #d5e4da;padding:6px 5px;text-align:left;vertical-align:top;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.35}.daily-history th{background:#edf4f0;color:#254b3d;white-space:normal;font-size:8px}.daily-history tbody tr:nth-child(even){background:#fbfefc}.daily-entry-item{display:block;padding:3px 2px;border-bottom:1px solid #e8eee9;line-height:1.4;min-width:0}.daily-entry-item:last-child{border-bottom:0}.daily-status{display:block}.daily-status-reason{display:block;color:#65766f;font-size:8px;margin-top:3px}.daily-history tr{break-inside:avoid;page-break-inside:avoid}footer{margin-top:10px;padding-top:6px;border-top:1px solid #e2ebe5;color:#7b8d83;font-size:8px}@page{size:A4 landscape;margin:9mm}@media print{body{margin:0}.student-report.next-student{break-before:page;page-break-before:always}.daily-history thead{display:table-header-group}.daily-history tfoot{display:table-footer-group}.daily-history tr{break-inside:avoid;page-break-inside:avoid}.college-header, .daily-history th{-webkit-print-color-adjust:exact;print-color-adjust:exact}.student-report{break-inside:auto;page-break-inside:auto}}@media screen and (max-width:700px){body{margin:8px}.student-report{margin-bottom:30px}.daily-history{min-width:1000px}.student-report{overflow-x:auto}}.toolbar{position:sticky;top:0;z-index:5;background:#edf6f0;padding:10px;text-align:center;margin:-18px -18px 18px}.toolbar button{border:0;border-radius:8px;padding:12px 22px;background:#087e68;color:#fff;font-size:15px;font-weight:700}.toolbar button:disabled{opacity:.6}</style></head><body><div class="toolbar"><button id="downloadMonthlyReportPdf" type="button">Download PDF</button><span> · '+results.length+' students</span></div><main id="pdfContent">'+studentSections+'</main><script src="./monthly-report-pdf.js?v=20261205b"></script></body></html>');
   w.document.close();
  }catch(e){alert('Could not create monthly progress PDF: '+e.message)}
  finally{button.disabled=false;button.textContent='Download Monthly PDF'}
