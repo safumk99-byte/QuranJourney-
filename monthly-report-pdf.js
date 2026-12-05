@@ -1,1 +1,40 @@
-(()=>{'use strict';const button=document.getElementById('downloadMonthlyReportPdf');if(!button)return;button.addEventListener('click',()=>{const old=button.textContent;button.disabled=true;button.textContent='Opening PDF print preview…';try{window.focus();window.print()}catch(e){alert('Could not open PDF print preview: '+e.message)}finally{setTimeout(()=>{button.disabled=false;button.textContent=old||'Download PDF'},1200)}})})();
+(()=>{'use strict';
+const button=document.getElementById('downloadMonthlyReportPdf');
+if(!button)return;
+button.addEventListener('click',async()=>{
+ const old=button.textContent;
+ const target=document.getElementById('pdfContent');
+ if(!target){alert('Report content is missing. Please regenerate the report.');return}
+ if(typeof window.html2pdf!=='function'){alert('PDF download library could not load. Check your internet connection and reopen the report.');return}
+ button.disabled=true;
+ try{
+  button.textContent='Preparing A4 PDF…';
+  const images=Array.from(target.querySelectorAll('img'));
+  await Promise.all(images.map(img=>{
+   if(img.complete&&img.naturalWidth>0)return Promise.resolve();
+   return new Promise(resolve=>{
+    img.addEventListener('load',resolve,{once:true});
+    img.addEventListener('error',resolve,{once:true});
+   });
+  }));
+  const month=document.querySelector('body').dataset.reportMonth||'monthly';
+  const options={
+   margin:9,
+   filename:'Monthly-Quran-Progress-'+month+'.pdf',
+   image:{type:'jpeg',quality:0.96},
+   html2canvas:{scale:1.35,useCORS:true,allowTaint:false,backgroundColor:'#ffffff',scrollY:0,windowWidth:Math.max(target.scrollWidth,document.documentElement.clientWidth)},
+   jsPDF:{unit:'mm',format:'a4',orientation:'landscape',compress:true},
+   pagebreak:{mode:['css','legacy'],before:['.student-report.next-student'],avoid:['tr','.student-meta']}
+  };
+  button.textContent='Generating PDF…';
+  await window.html2pdf().set(options).from(target).save();
+  button.textContent='PDF generated';
+ }catch(e){
+  console.error('Monthly report PDF generation failed',e);
+  alert('PDF could not be downloaded: '+(e&&e.message?e.message:'Unknown error')+'. Please try again.');
+ }finally{
+  button.disabled=false;
+  if(button.textContent!=='PDF generated')button.textContent=old||'Download PDF';
+ }
+});
+})();
