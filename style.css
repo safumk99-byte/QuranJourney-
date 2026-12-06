@@ -915,3 +915,23 @@ img{max-width:100%}
  .parent-portal .directory-card>.parent-targets>.target-progress-grid{display:grid;grid-template-columns:minmax(0,1fr)!important;width:100%;min-width:0;justify-items:stretch}
  .parent-portal .directory-card>.parent-targets .target-progress-card{width:100%;max-width:100%;min-width:0;justify-self:stretch}
 }
+
+
+/* Teacher targets page: keep weekly and monthly cards side-by-side on phones */
+@media(max-width:650px){
+ .targets-page .targets-table{min-width:0;width:100%;border-spacing:0}
+ .targets-page .targets-table tbody tr{display:block;width:100%;overflow:hidden}
+ .targets-page .targets-table td:first-child{display:block;width:100%;box-sizing:border-box}
+ .targets-page .targets-table td.target-progress-cell{display:block;width:100%;min-width:0;box-sizing:border-box}
+ .targets-page .targets-table td.target-progress-cell::before{display:none}
+ .targets-page .targets-table .target-progress-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%;min-width:0}
+ .targets-page .targets-table .target-progress-card{min-width:0;padding:9px 7px;overflow-wrap:anywhere}
+ .targets-page .targets-table .target-progress-heading{display:flex;flex-direction:column;align-items:flex-start;gap:5px}
+ .targets-page .targets-table .target-progress-heading strong{font-size:clamp(14px,3.7vw,18px)}
+ .targets-page .targets-table .target-progress-heading strong small{font-size:10px}
+ .targets-page .targets-table .target-status{max-width:100%;font-size:9px;padding:3px 6px}
+ .targets-page .targets-table .target-progress-numbers,.targets-page .targets-table .target-progress-breakdown{display:grid;grid-template-columns:1fr;gap:5px;font-size:10px}
+ .targets-page .targets-table .target-progress-numbers b{font-size:11px}
+ .targets-page .targets-table .target-progress-breakdown{font-size:9px}
+ .targets-page .targets-table .target-period-footnote{font-size:9px;line-height:1.35}
+}
