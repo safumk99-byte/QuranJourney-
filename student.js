@@ -101,7 +101,7 @@ $('progressPdfBtn').addEventListener('click',async()=>{
  if(!student){showError('Load the student details before creating the report.');return}
  const month=$('dailyTableMonth')?.value||currentReportMonth();
  const profileUrl=location.href;
- if(!/^\\d{4}-\\d{2}$/.test(month)){showError('Please select a report month in the Daily Reading Table.');return}
+ if(!/^\d{4}-\d{2}$/.test(month)){showError('Please select a report month in the Daily Reading Table.');return}
  const reportWindow=window.open('','_blank');
  if(!reportWindow){showError('Please allow pop-ups for Quran Journey, then try Download Progress PDF again.');return}
  reportWindow.document.write('<!doctype html><title>Preparing monthly progress report…</title><p style="font:16px Arial;padding:24px">Preparing monthly progress report…</p>');
