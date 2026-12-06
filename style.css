@@ -946,3 +946,75 @@ img{max-width:100%}
  body.targets-page .targets-table .target-progress-grid{display:grid!important;width:100%!important;min-width:0!important;max-width:100%!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}
  body.targets-page .targets-table .target-progress-grid>.target-progress-card{display:flex!important;width:100%!important;min-width:0!important;max-width:100%!important}
 }
+
+/* FINAL mobile correction: give each target card enough width for readable content */
+@media(max-width:700px){
+ body.targets-page .targets-table .target-progress-grid{
+   grid-template-columns:minmax(0,1fr)!important;
+   gap:12px!important;
+ }
+ body.targets-page .targets-table .target-progress-card{
+   display:block!important;
+   width:100%!important;
+   min-width:0!important;
+   max-width:100%!important;
+   padding:14px!important;
+   overflow-wrap:normal!important;
+   word-break:normal!important;
+ }
+ body.targets-page .targets-table .target-progress-heading{
+   display:flex!important;
+   flex-direction:row!important;
+   align-items:flex-start!important;
+   justify-content:space-between!important;
+   gap:10px!important;
+ }
+ body.targets-page .targets-table .target-progress-heading>div{
+   display:grid!important;
+   flex:1 1 auto!important;
+   min-width:0!important;
+   width:auto!important;
+ }
+ body.targets-page .targets-table .target-period-kicker{
+   display:block!important;
+   white-space:normal!important;
+   word-break:normal!important;
+   overflow-wrap:normal!important;
+   font-size:12px!important;
+ }
+ body.targets-page .targets-table .target-status{
+   flex:0 0 auto!important;
+   max-width:none!important;
+   white-space:nowrap!important;
+   font-size:11px!important;
+ }
+ body.targets-page .targets-table .target-progress-numbers{
+   display:flex!important;
+   justify-content:space-between!important;
+   gap:12px!important;
+   flex-wrap:wrap!important;
+   font-size:12px!important;
+ }
+ body.targets-page .targets-table .target-progress-numbers>span{
+   display:block!important;
+   flex:1 1 120px!important;
+   min-width:0!important;
+ }
+ body.targets-page .targets-table .target-progress-breakdown{
+   display:flex!important;
+   justify-content:space-between!important;
+   gap:8px 14px!important;
+   flex-wrap:wrap!important;
+   font-size:11px!important;
+ }
+ body.targets-page .targets-table .target-progress-breakdown>span{
+   display:block!important;
+   flex:1 1 120px!important;
+   min-width:0!important;
+ }
+ body.targets-page .targets-table .target-period-footnote{
+   display:block!important;
+   font-size:11px!important;
+   line-height:1.45!important;
+ }
+}
