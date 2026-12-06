@@ -900,3 +900,12 @@ img{max-width:100%}
 .parent-portal .directory-card>.parent-targets>.target-progress-grid{display:grid;width:100%;max-width:none;min-width:0;grid-template-columns:minmax(0,1fr);align-items:stretch;box-sizing:border-box}
 .parent-portal .directory-card>.parent-targets .target-progress-card{display:block;width:100%;max-width:none;min-width:0;box-sizing:border-box}
 @media(min-width:701px){.parent-portal .directory-card>.parent-targets>.target-progress-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+/* Parent target cards: harden mobile sizing against flex/grid shrink */
+@media(max-width:700px){
+ .parent-portal .directory-card{align-items:stretch}
+ .parent-portal .directory-card>.parent-targets{flex:0 0 100%;width:100%;max-width:100%;min-width:0;align-self:stretch}
+ .parent-portal .directory-card>.parent-targets>.target-progress-grid{display:grid;grid-template-columns:minmax(0,1fr)!important;width:100%;min-width:0;justify-items:stretch}
+ .parent-portal .directory-card>.parent-targets .target-progress-card{width:100%;max-width:100%;min-width:0;justify-self:stretch}
+}
