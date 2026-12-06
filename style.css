@@ -935,3 +935,14 @@ img{max-width:100%}
  .targets-page .targets-table .target-progress-breakdown{font-size:9px}
  .targets-page .targets-table .target-period-footnote{font-size:9px;line-height:1.35}
 }
+
+/* FIX: teacher target summary must use the full row and two equal columns on mobile */
+@media(max-width:700px){
+ body.targets-page .targets-table{display:block!important;width:100%!important;min-width:0!important}
+ body.targets-page .targets-table tbody{display:block!important;width:100%!important}
+ body.targets-page .targets-table tbody tr{display:block!important;width:100%!important}
+ body.targets-page .targets-table tbody tr>.target-student-cell{display:block!important;width:100%!important}
+ body.targets-page .targets-table tbody tr>td.target-progress-cell{display:block!important;width:100%!important;min-width:0!important;max-width:100%!important}
+ body.targets-page .targets-table .target-progress-grid{display:grid!important;width:100%!important;min-width:0!important;max-width:100%!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}
+ body.targets-page .targets-table .target-progress-grid>.target-progress-card{display:flex!important;width:100%!important;min-width:0!important;max-width:100%!important}
+}
