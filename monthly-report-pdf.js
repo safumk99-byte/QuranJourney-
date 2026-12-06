@@ -27,9 +27,11 @@ button.addEventListener('click',async()=>{
    pagebreak:{mode:['css','legacy'],before:['.student-report.next-student'],avoid:['tr','.student-meta']}
   };
   button.textContent='Generating PDF…';
-  const pdfUrl=await window.html2pdf().set(options).from(target).outputPdf('bloburl');
-  // iOS Safari handles a PDF blob URL more reliably than the download attribute.
-  window.location.href=pdfUrl;
+  const pdfBlob=await window.html2pdf().set(options).from(target).outputPdf('blob');
+  if(!(pdfBlob instanceof Blob))throw new Error('The PDF generator did not return a valid PDF file');
+  const pdfUrl=URL.createObjectURL(pdfBlob);
+  // Navigate the report tab to the PDF itself; iOS Safari can then use its native PDF viewer and Share > Save to Files.
+  window.location.assign(pdfUrl);
   button.textContent='Opening PDF…';
  }catch(e){
   console.error('Monthly report PDF generation failed',e);
