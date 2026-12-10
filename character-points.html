@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b5b46">
+<title>Character & Values Points | Quran Journey</title>
+<link rel="stylesheet" href="./style.css?v=character-points-page-20261210">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/svg+xml" href="./icon.svg">
+<script src="./config.js"></script>
+<script src="./auth.js"></script>
+<script>document.documentElement.style.visibility='hidden';if(window.QuranJourneyAuth.requireRole(['teacher']))document.documentElement.style.visibility='visible';</script>
+</head>
+<body class="character-points-page">
+<header class="topbar"></header>
+<main class="container character-points-container">
+<section class="targets-hero">
+<div class="eyebrow">STUDENT DEVELOPMENT</div>
+<h1>Character &amp; Values Points</h1>
+<p>Select a student and month, enter the three assessment scores, and save that student's monthly record.</p>
+</section>
+<section class="panel character-points-panel">
+<div class="section-head">
+<div><div class="eyebrow green">MONTHLY ASSESSMENT</div><h2>Enter Student Points</h2></div>
+<span class="count" id="characterPointsStatus">Ready</span>
+</div>
+<form id="characterPointsForm">
+<div class="character-points-selectors">
+<label>Student
+<select id="characterStudent" required><option value="">Loading students…</option></select>
+</label>
+<label>Points Month
+<input id="characterMonth" type="month" required>
+</label>
+</div>
+<div class="character-student-summary" id="characterStudentSummary" hidden></div>
+<div class="character-points-fields">
+<label class="character-point-field"><span>Cleanliness Points</span><input id="cleanlinessPoints" type="number" min="0" max="10" step="1" value="0" required><small>Cleanliness and personal hygiene · 0–10</small></label>
+<label class="character-point-field"><span>Discipline Points</span><input id="disciplinePoints" type="number" min="0" max="10" step="1" value="0" required><small>Good conduct and self-discipline · 0–10</small></label>
+<label class="character-point-field"><span>Worship Points</span><input id="worshipPoints" type="number" min="0" max="10" step="1" value="0" required><small>Worship and religious practice · 0–10</small></label>
+</div>
+<div class="character-points-total"><span>Total Character Points</span><strong id="characterPointsTotal">0 / 30</strong></div>
+<div class="actions"><button class="btn primary" id="saveCharacterPoints" type="submit">Save Character Points</button></div>
+<p id="characterPointsMessage" class="character-points-message" role="status" aria-live="polite"></p>
+</form>
+</section>
+<footer>Quran Journey <span>•</span> Character &amp; Values Assessment</footer>
+</main>
+<script src="./character-points.js?v=character-points-page-20261210"></script>
+<script src="./nav.js"></script>
+<script src="./theme.js?v=dark-mode-20261027"></script>
+<script>if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});</script>
+</body>
+</html>
