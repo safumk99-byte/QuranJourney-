@@ -259,6 +259,8 @@ class ExamSession(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     student_id: Mapped[int] = mapped_column(ForeignKey("students.id", ondelete="CASCADE"), index=True)
     exam_date: Mapped[date] = mapped_column(Date, index=True)
+    report_year: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    report_month: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
     confirmed: Mapped[bool] = mapped_column(Boolean, default=False)
     total_marks: Mapped[int] = mapped_column(Integer, default=0)
     exam_type: Mapped[str] = mapped_column(String(20), default="monthly", nullable=False)
@@ -372,6 +374,8 @@ class ExamSaveInput(BaseModel):
     confirmed: bool = False
     allow_confirmed_edit: bool = False
     session_id: int | None = Field(default=None, gt=0)
+    year: int | None = Field(default=None, ge=2000, le=2100)
+    month: int | None = Field(default=None, ge=1, le=12)
     questions: list[ExamQuestionInput] = Field(min_length=1, max_length=100)
 
     @model_validator(mode="after")
@@ -1140,6 +1144,13 @@ def startup() -> None:
             conn.execute(sql_text("ALTER TABLE calendar_holidays ADD COLUMN class_name VARCHAR(100) NULL"))
         if "category" not in holiday_columns:
             conn.execute(sql_text("ALTER TABLE calendar_holidays ADD COLUMN category VARCHAR(80) NULL"))
+        exam_columns = {c["name"] for c in inspect(engine).get_columns("exam_sessions")}
+        if "report_year" not in exam_columns:
+            conn.execute(sql_text("ALTER TABLE exam_sessions ADD COLUMN report_year INTEGER NULL"))
+        if "report_month" not in exam_columns:
+            conn.execute(sql_text("ALTER TABLE exam_sessions ADD COLUMN report_month INTEGER NULL"))
+        backfill = "UPDATE exam_sessions SET report_year = EXTRACT(YEAR FROM exam_date), report_month = EXTRACT(MONTH FROM exam_date) WHERE report_year IS NULL OR report_month IS NULL" if engine.dialect.name == "postgresql" else "UPDATE exam_sessions SET report_year = CAST(strftime('%Y', exam_date) AS INTEGER), report_month = CAST(strftime('%m', exam_date) AS INTEGER) WHERE report_year IS NULL OR report_month IS NULL"
+        conn.execute(sql_text(backfill))
     # Additive auth-version migration for existing accounts.
     from sqlalchemy import inspect
     if "auth_token_version" not in {c["name"] for c in inspect(engine).get_columns("users")}:
@@ -1214,7 +1225,7 @@ def startup() -> None:
             },
             "reading_entries": {"legacy_id": "VARCHAR(120) NULL", "start_surah": "INTEGER NULL", "start_ayah": "INTEGER NULL", "end_surah": "INTEGER NULL", "end_ayah": "INTEGER NULL", "recent_start_surah": "INTEGER NULL", "recent_start_ayah": "INTEGER NULL", "recent_end_surah": "INTEGER NULL", "recent_end_ayah": "INTEGER NULL", "general_start_surah": "INTEGER NULL", "general_start_ayah": "INTEGER NULL", "general_end_surah": "INTEGER NULL", "general_end_ayah": "INTEGER NULL", "recent_pages": "VARCHAR(20) NULL", "general_pages": "VARCHAR(20) NULL", "new_lesson": "TEXT NULL", "pages": "VARCHAR(200) NULL", "recent_revision": "TEXT NULL", "general_revision": "TEXT NULL", "remarks": "TEXT NULL", "juz_progress_data": "TEXT NULL"},
             "attendance": {"legacy_id": "VARCHAR(120) NULL", "period": "INTEGER NOT NULL DEFAULT 1"},
-            "exam_sessions": {"exam_type": "VARCHAR(20) NOT NULL DEFAULT 'monthly'", "start_juz": "INTEGER NULL", "end_juz": "INTEGER NULL", "monthly_source": "VARCHAR(20) NOT NULL DEFAULT 'new_lesson'", "start_page": "INTEGER NULL", "end_page": "INTEGER NULL"},
+            "exam_sessions": {"report_year": "INTEGER NULL", "report_month": "INTEGER NULL", "exam_type": "VARCHAR(20) NOT NULL DEFAULT 'monthly'", "start_juz": "INTEGER NULL", "end_juz": "INTEGER NULL", "monthly_source": "VARCHAR(20) NOT NULL DEFAULT 'new_lesson'", "start_page": "INTEGER NULL", "end_page": "INTEGER NULL"},
         }
         with engine.begin() as conn:
             for table, columns in additive.items():
@@ -1887,7 +1898,14 @@ def monthly_points_ranking(year: int = Query(ge=2000, le=2100), month: int = Que
     chars = db.scalars(select(MonthlyCharacterPoints).where(MonthlyCharacterPoints.student_id.in_(ids or {-1}), MonthlyCharacterPoints.year == year, MonthlyCharacterPoints.month == month)).all()
     char_by_id = {r.student_id: r for r in chars}
     exams = {}
-    for row in db.scalars(select(ExamSession).where(ExamSession.student_id.in_(ids or {-1}), ExamSession.exam_date >= start, ExamSession.exam_date < end, ExamSession.confirmed.is_(True))).all():
+    for row in db.scalars(select(ExamSession).where(
+        ExamSession.student_id.in_(ids or {-1}),
+        ExamSession.confirmed.is_(True),
+        or_(
+            and_(ExamSession.exam_type == "monthly", ExamSession.report_year == year, ExamSession.report_month == month),
+            and_(ExamSession.exam_type != "monthly", ExamSession.exam_date >= start, ExamSession.exam_date < end),
+        ),
+    )).all():
         exams[row.student_id] = exams.get(row.student_id, 0) + int(row.total_marks or 0)
     results = []
     for st in active:
@@ -2478,7 +2496,7 @@ def delete_challenge_range(student_id: int, range_id: int, user: User = Depends(
 
 def _exam_json(row: ExamSession):
     return {
-        "id": row.id, "date": row.exam_date.isoformat(), "exam_type": row.exam_type or "monthly",
+        "id": row.id, "date": row.exam_date.isoformat(), "report_year": row.report_year or row.exam_date.year, "report_month": row.report_month or row.exam_date.month, "exam_type": row.exam_type or "monthly",
         "start_juz": row.start_juz, "end_juz": row.end_juz,
         "monthly_source": row.monthly_source or "new_lesson", "start_page": row.start_page, "end_page": row.end_page,
         "confirmed": row.confirmed, "total_marks": row.total_marks,
@@ -2664,6 +2682,8 @@ def generate_exam(student_id: int, data: ExamGenerateInput, user: User = Depends
         db.add(row)
         db.flush()
     row.exam_type = data.exam_type
+    row.report_year = data.year if data.exam_type == "monthly" and data.year is not None else data.date.year
+    row.report_month = data.month if data.exam_type == "monthly" and data.month is not None else data.date.month
     row.start_juz = data.juz_no if data.exam_type == "juz" else data.start_juz
     row.end_juz = data.juz_no if data.exam_type == "juz" else data.end_juz
     row.monthly_source = data.monthly_source if data.exam_type == "monthly" else "new_lesson"
@@ -2697,6 +2717,8 @@ def save_exam(student_id: int, exam_date: date, data: ExamSaveInput, user: User 
     if row.confirmed and not data.allow_confirmed_edit:
         raise HTTPException(status_code=409, detail="Confirmed exam marks require the explicit Edit action.")
     row.exam_type = data.exam_type
+    row.report_year = data.year if data.exam_type == "monthly" and data.year is not None else data.date.year
+    row.report_month = data.month if data.exam_type == "monthly" and data.month is not None else data.date.month
     row.start_juz = data.juz_no if data.exam_type == "juz" else data.start_juz
     row.end_juz = data.juz_no if data.exam_type == "juz" else data.end_juz
     row.monthly_source = data.monthly_source if data.exam_type == "monthly" else "new_lesson"
