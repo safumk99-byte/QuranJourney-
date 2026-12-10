@@ -17,13 +17,16 @@ button.addEventListener('click',async()=>{
     img.addEventListener('error',resolve,{once:true});
    });
   }));
-  const month=document.querySelector('body').dataset.reportMonth||'monthly';
+  const body=document.body;
+  const month=body.dataset.reportMonth||'monthly';
+  const isRanking=body.dataset.reportType==='ranking';
+  const orientation=body.dataset.pdfOrientation==='landscape'?'landscape':'portrait';
   const options={
-   margin:9,
-   filename:'Monthly-Quran-Progress-'+month+'.pdf',
+   margin:isRanking?7:9,
+   filename:(isRanking?'Monthly-Ranking-':'Monthly-Quran-Progress-')+month+'.pdf',
    image:{type:'jpeg',quality:0.96},
-   html2canvas:{scale:1.35,useCORS:true,allowTaint:false,backgroundColor:'#ffffff',scrollY:0,windowWidth:794},
-   jsPDF:{unit:'mm',format:'a4',orientation:'portrait',compress:true},
+   html2canvas:{scale:isRanking?1.25:1.35,useCORS:true,allowTaint:false,backgroundColor:'#ffffff',scrollY:0,windowWidth:isRanking?1123:794},
+   jsPDF:{unit:'mm',format:'a4',orientation,compress:true},
    pagebreak:{mode:['css','legacy'],before:['.student-report.next-student'],avoid:['tr','.student-meta']}
   };
   button.textContent='Generating PDF…';
