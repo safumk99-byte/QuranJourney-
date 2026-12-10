@@ -1018,3 +1018,37 @@ img{max-width:100%}
    line-height:1.45!important;
  }
 }
+
+/* Dedicated teacher Character & Values Points page */
+.character-points-page{min-height:100vh;background:var(--paper)}
+.character-points-container{max-width:920px;padding-top:28px}
+.character-points-page .targets-hero{margin-bottom:20px}
+.character-points-panel{padding:clamp(18px,3vw,28px)}
+.character-points-selectors{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(180px,.8fr);gap:16px;align-items:end}
+.character-points-selectors label,.character-point-field{display:block;margin:0;min-width:0}
+.character-points-selectors input,.character-points-selectors select{margin-top:7px}
+.character-student-summary{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 0 20px;padding:13px 15px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);color:var(--text)}
+.character-student-summary[hidden]{display:none}
+.character-student-summary strong{font-size:16px;color:var(--deep)}
+.character-student-summary span{color:var(--muted);font-size:13px}
+.character-points-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:20px}
+.character-point-field{padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--surface-2)}
+.character-point-field>span{display:block;color:var(--deep);font-weight:750;font-size:14px}
+.character-point-field input{width:100%;margin:10px 0 7px;padding:13px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--text);font:inherit;font-size:20px;font-weight:750}
+.character-point-field small{display:block;color:var(--muted);font-size:11px;line-height:1.5}
+.character-points-total{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:18px 0;padding:15px 16px;border-radius:12px;background:var(--mint);color:var(--deep)}
+.character-points-total span{font-size:14px;font-weight:700}
+.character-points-total strong{font-size:20px;font-variant-numeric:tabular-nums}
+.character-points-panel .actions{margin-top:14px}
+.character-points-panel .actions .btn{min-height:48px}
+.character-points-message{min-height:22px;margin:12px 0 0;color:var(--muted);font-size:13px}
+.character-points-message.error{color:#b42318}
+.character-points-message.success{color:#16803c}
+@media(max-width:650px){
+ .character-points-container{padding:16px 12px}
+ .character-points-selectors{grid-template-columns:1fr;gap:12px}
+ .character-points-fields{grid-template-columns:1fr;gap:10px;margin-top:16px}
+ .character-point-field{padding:14px}
+ .character-points-total{padding:13px}
+ .character-points-panel .actions,.character-points-panel .actions .btn{width:100%}
+}
