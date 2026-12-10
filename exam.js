@@ -84,7 +84,7 @@ async function save(){
   readQ();
   for(let i=0;i<qs.length;i++){let q=qs[i];if(!Number.isInteger(q.max_marks)||q.max_marks<1||q.max_marks>1000)return msg('Question '+(i+1)+': maximum marks must be 1–1000.','error');if(q.awarded_marks!==null&&(!Number.isInteger(q.awarded_marks)||q.awarded_marks<0||q.awarded_marks>q.max_marks))return msg('Question '+(i+1)+': awarded marks exceed the allowed range.','error');if($('confirm').value==='true'&&q.awarded_marks===null)return msg('Enter marks for every question before confirming.','error')}
   const meta={date:$('date').value,exam_type:type(),confirmed:$('confirm').value==='true',allow_confirmed_edit:editingExamId!==null,session_id:editingExamId,questions:qs};
-  if(type()==='monthly'){meta.monthly_source=$('monthlySource').value;if(meta.monthly_source==='page_range'||meta.monthly_source==='both')Object.assign(meta,monthlyPageRange());}else Object.assign(meta,selectedRange());
+  if(type()==='monthly'){const [reportYear,reportMonth]=$('month').value.split('-').map(Number);meta.year=reportYear;meta.month=reportMonth;meta.monthly_source=$('monthlySource').value;if(meta.monthly_source==='page_range'||meta.monthly_source==='both')Object.assign(meta,monthlyPageRange());}else Object.assign(meta,selectedRange());
   let r=await api('/students/'+sid()+'/exam/sessions/'+$('date').value,{method:'PUT',body:JSON.stringify(meta)});
   qs=r.questions||[];renderQ();editingExamId=null;$('date').disabled=false;$('examType').disabled=false;msg(r.confirmed?'Exam confirmed. Total marks: '+r.total_marks:'Draft exam saved.','success');await historyLoad();
  }catch(e){msg(e.message||'Save failed','error')}
@@ -104,7 +104,7 @@ $('history').addEventListener('click',async e=>{
  if(edit){editingExamId=h.id;$('date').disabled=true;$('examType').disabled=true;}else{editingExamId=null;$('date').disabled=false;$('examType').disabled=false;}
  $('date').value=h.date;$('confirm').value=String(h.confirmed);$('examType').value=h.exam_type||'monthly';setupType();
  if(h.start_juz){if(type()==='juz')$('singleJuz').value=String(h.start_juz);else{$('startJuz').value=String(h.start_juz);$('endJuz').value=String(h.end_juz)}}
- if(type()==='monthly'){$('month').value=h.date.slice(0,7);$('monthlySource').value=h.monthly_source||'new_lesson';$('startPage').value=h.start_page||'';$('endPage').value=h.end_page||'';updateMonthlySource();}
+ if(type()==='monthly'){$('month').value=String(h.report_year||h.date.slice(0,4))+'-'+String(h.report_month||Number(h.date.slice(5,7))).padStart(2,'0');$('monthlySource').value=h.monthly_source||'new_lesson';$('startPage').value=h.start_page||'';$('endPage').value=h.end_page||'';updateMonthlySource();}
  qs=h.questions.map(q=>({...q}));renderQ();msg(edit?'Exam loaded for editing. Save Exam & Marks to update this history record.':(h.confirmed?'Confirmed exam loaded for review.':'Draft loaded.'),'success');
 });
 $('questions').addEventListener('input',e=>{if(e.target.matches('[data-max]')){let i=e.target.dataset.max,a=document.querySelector('[data-award="'+i+'"]');if(!a)return;a.max=e.target.value;if(a.value!==''&&Number(a.value)>Number(e.target.value))a.value=e.target.value}});
