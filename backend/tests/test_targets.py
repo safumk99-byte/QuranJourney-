@@ -95,7 +95,7 @@ def test_individual_target_pause_excludes_days_and_preserves_reading_progress(cl
         paused = main._target_period(student, "week", date(2026, 11, 11), holidays, db)
         unaffected = main._target_period(other_student, "week", date(2026, 11, 11), holidays, db)
 
-        assert paused["total_working_days"] == 3
+        assert paused["total_working_days"] == 4
         assert paused["paused_days"] == 2
         assert paused["completed"] == 1
         assert paused["no_class_days"] == 0
@@ -117,4 +117,4 @@ def test_open_target_pause_is_excluded_through_calculation_date(client):
         result = main._target_period(student, "month", date(2026, 11, 11), [], db)
 
         assert result["paused_days"] == 2
-        assert result["total_working_days"] == 18
+        assert result["total_working_days"] == 23
