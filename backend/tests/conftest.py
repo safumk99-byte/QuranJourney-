@@ -4,12 +4,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-# Keep tests isolated from the production Neon database.
-os.environ["DATABASE_URL"] = "sqlite+pysqlite:///./test_quran_journey.db"
-os.environ["JWT_SECRET"] = "test-only-secret-key-with-more-than-32-characters"
-os.environ["INITIAL_TEACHER_ID"] = "test_teacher"
-os.environ["INITIAL_TEACHER_PASSWORD"] = "Test-Teacher-Password-123!"
-os.environ["CORS_ORIGINS"] = "http://testserver"
+# Keep tests isolated from production. CI may provide a disposable PostgreSQL URL.
+os.environ.setdefault("DATABASE_URL", "sqlite+pysqlite:///./test_quran_journey.db")
+os.environ.setdefault("JWT_SECRET", "test-only-secret-key-with-more-than-32-characters")
+os.environ.setdefault("INITIAL_TEACHER_ID", "test_teacher")
+os.environ.setdefault("INITIAL_TEACHER_PASSWORD", "Test-Teacher-Password-123!")
+os.environ.setdefault("CORS_ORIGINS", "http://testserver")
 
 import pytest
 from fastapi.testclient import TestClient
