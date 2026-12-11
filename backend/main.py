@@ -125,6 +125,34 @@ class CalendarHoliday(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 
 
+class TargetPause(Base):
+    __tablename__ = "target_pauses"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("students.id", ondelete="CASCADE"), index=True)
+    start_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    end_date: Mapped[date | None] = mapped_column(Date, nullable=True, index=True)
+    reason: Mapped[str] = mapped_column(String(240), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+
+
+class TargetPauseInput(BaseModel):
+    start_date: date | None = None
+    reason: str = Field(min_length=1, max_length=240)
+
+    @field_validator("reason")
+    @classmethod
+    def clean_target_pause_reason(cls, value):
+        value = value.strip()
+        if not value:
+            raise ValueError("A pause reason is required")
+        return value
+
+
+class TargetResumeInput(BaseModel):
+    resume_date: date | None = None
+
+
 class CalendarHolidayInput(BaseModel):
     holiday_date: date
     reason: str | None = Field(default=None, max_length=240)
@@ -2034,6 +2062,26 @@ def _period_bounds(day: date, kind: str):
 TARGET_CARRY_RESET_DATE = date(2026, 11, 2)
 
 
+def _target_pause_dates(student_id: int, start: date, end: date, db: Session) -> set[date]:
+    """Return the student's paused dates within an inclusive date range."""
+    if end < start:
+        return set()
+    pauses = db.scalars(
+        select(TargetPause).where(
+            TargetPause.student_id == student_id,
+            TargetPause.start_date <= end,
+            or_(TargetPause.end_date.is_(None), TargetPause.end_date >= start),
+        )
+    ).all()
+    paused = set()
+    for pause in pauses:
+        pause_start = max(start, pause.start_date)
+        pause_end = min(end, pause.end_date or end)
+        if pause_end >= pause_start:
+            paused.update(pause_start + timedelta(days=offset) for offset in range((pause_end - pause_start).days + 1))
+    return paused
+
+
 def _target_period(student: Student, kind: str, today: date, holidays: list[CalendarHoliday], db: Session):
     """Build weekly/monthly progress from the Dashboard's live three-year required pace.
 
@@ -2093,6 +2141,8 @@ def _target_period(student: Student, kind: str, today: date, holidays: list[Cale
             if (not holiday.class_name or holiday.class_name == (student.class_name or "Unassigned class"))
             and period_start <= holiday.holiday_date <= period_end
         }
+        paused_dates = _target_pause_dates(student.id, period_start, period_end, db)
+        closed_dates.update(paused_dates)
         # If the carry-forward reset or journey start falls mid-period, count only
         # eligible dates from that effective start. Fridays are never in this range.
         effective_start = max(period_start, calculation_start)
@@ -2136,7 +2186,8 @@ def _target_period(student: Student, kind: str, today: date, holidays: list[Cale
                 "remaining": round(remaining, 2),
                 "working_days": elapsed_days,
                 "total_working_days": total_days,
-                "no_class_days": closed_in_target_window,
+                "no_class_days": closed_in_target_window - sum(1 for d in paused_dates if eligible_start <= d <= period_end and d.weekday() != 4 and d not in {h.holiday_date for h in holidays if (not h.class_name or h.class_name == (student.class_name or "Unassigned class"))}),
+                "paused_days": sum(1 for d in paused_dates if eligible_start <= d <= period_end and d.weekday() != 4),
                 "excluded_pages": round(required_daily * closed_in_target_window, 2),
                 "status": "Met" if completed + 0.001 >= period_base + carry_in else "Pending",
             }
@@ -2149,6 +2200,60 @@ def _target_period(student: Student, kind: str, today: date, holidays: list[Cale
         "remaining": 0, "working_days": 0,
         "total_working_days": 0, "status": "Pending",
     }
+
+@app.get("/targets/pauses")
+def list_target_pauses(user: User = Depends(require_teacher), db: Session = Depends(get_db)):
+    allowed = allowed_student_ids(user, db)
+    query = select(TargetPause, Student).join(Student, Student.id == TargetPause.student_id).order_by(TargetPause.start_date.desc(), TargetPause.id.desc())
+    rows = db.execute(query).all()
+    return [{
+        "id": pause.id, "student_id": student.id, "student_name": student.name,
+        "class_name": student.class_name, "start_date": pause.start_date.isoformat(),
+        "end_date": pause.end_date.isoformat() if pause.end_date else None,
+        "reason": pause.reason, "active": pause.end_date is None,
+    } for pause, student in rows if allowed is None or student.id in allowed]
+
+
+@app.post("/targets/students/{student_id}/pause")
+def pause_student_target(student_id: int, data: TargetPauseInput, user: User = Depends(require_teacher), db: Session = Depends(get_db)):
+    check_student_access(student_id, user, db)
+    student = db.get(Student, student_id)
+    if student is None or not student.is_active:
+        raise HTTPException(status_code=404, detail="Active student not found")
+    start_date = data.start_date or datetime.now(ZoneInfo("Asia/Kolkata")).date()
+    today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
+    if start_date > today:
+        raise HTTPException(status_code=422, detail="Pause start date cannot be in the future")
+    active = db.scalar(select(TargetPause).where(TargetPause.student_id == student_id, TargetPause.end_date.is_(None)))
+    if active:
+        raise HTTPException(status_code=409, detail="This student's target is already paused")
+    overlap = db.scalar(select(TargetPause).where(TargetPause.student_id == student_id, TargetPause.start_date <= today, or_(TargetPause.end_date.is_(None), TargetPause.end_date >= start_date)))
+    if overlap:
+        raise HTTPException(status_code=409, detail="The selected pause date overlaps an existing pause period")
+    row = TargetPause(student_id=student_id, start_date=start_date, reason=data.reason)
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return {"id": row.id, "student_id": student_id, "start_date": row.start_date.isoformat(), "end_date": None, "reason": row.reason, "active": True}
+
+
+@app.post("/targets/students/{student_id}/resume")
+def resume_student_target(student_id: int, data: TargetResumeInput, user: User = Depends(require_teacher), db: Session = Depends(get_db)):
+    check_student_access(student_id, user, db)
+    today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
+    resume_date = data.resume_date or today
+    if resume_date > today:
+        raise HTTPException(status_code=422, detail="Resume date cannot be in the future")
+    row = db.scalar(select(TargetPause).where(TargetPause.student_id == student_id, TargetPause.end_date.is_(None)).order_by(TargetPause.start_date.desc()))
+    if row is None:
+        raise HTTPException(status_code=409, detail="This student's target is not currently paused")
+    if resume_date < row.start_date:
+        raise HTTPException(status_code=422, detail="Resume date cannot be before the pause start date")
+    row.end_date = resume_date - timedelta(days=1)
+    row.updated_at = datetime.now(timezone.utc)
+    db.commit()
+    return {"id": row.id, "student_id": student_id, "start_date": row.start_date.isoformat(), "end_date": row.end_date.isoformat() if row.end_date else None, "resume_date": resume_date.isoformat(), "reason": row.reason, "active": False}
+
 
 @app.get("/targets/summary")
 def targets_summary(user: User = Depends(current_user), db: Session = Depends(get_db)):
