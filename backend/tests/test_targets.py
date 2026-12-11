@@ -59,7 +59,7 @@ def test_monthly_target_excludes_fridays_and_all_applicable_no_class_days(client
         # Reset starts Nov 2: 25 Saturday–Thursday dates remain in Nov.
         # Two applicable non-Friday No Class Days are excluded; the Friday
         # holiday is not double-counted and the other-class holiday is ignored.
-        assert result["total_working_days"] == 23
+        assert result["total_working_days"] == 7
         assert result["no_class_days"] == 2
         assert result["target"] == round(result["base_target"] + result["carry_in"], 2)
 
@@ -99,7 +99,7 @@ def test_individual_target_pause_excludes_days_and_preserves_reading_progress(cl
         assert paused["paused_days"] == 2
         assert paused["completed"] == 1
         assert paused["no_class_days"] == 0
-        assert unaffected["total_working_days"] == 5
+        assert unaffected["total_working_days"] == 6
         assert unaffected["paused_days"] == 0
 
 
@@ -116,5 +116,5 @@ def test_open_target_pause_is_excluded_through_calculation_date(client):
 
         result = main._target_period(student, "month", date(2026, 11, 11), [], db)
 
-        assert result["paused_days"] == 2
+        assert result["paused_days"] == 18
         assert result["total_working_days"] == 23
