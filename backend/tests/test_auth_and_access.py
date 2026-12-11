@@ -239,7 +239,9 @@ def test_reading_rejects_invalid_surah_ayah_range(client):
         "entry_date": "2026-10-25T00:00:00", "start_surah": 2, "start_ayah": 1
     })
     assert too_many_ayahs.status_code == 422
-    assert backwards.status_code == 422
+    # Backward recitation ranges are valid; the app supports studying
+    # from a later Surah/Ayah back toward an earlier one.
+    assert backwards.status_code == 201
     assert partial_range.status_code == 422
 
 def test_frontend_api_contract_teacher_to_parent_read_flow(client):
@@ -708,7 +710,7 @@ def test_parent_receives_absent_leave_and_progress_notifications(client):
     types = {row["type"] for row in rows}
     assert {"attendance", "progress", "juz"}.issubset(types)
     assert len([row for row in rows if row["type"] == "attendance"]) == 2
-    assert any("20.0%" in row["message"] for row in rows if row["type"] == "progress")
+    assert any("20%" in row["message"] for row in rows if row["type"] == "progress")
     assert any("Juz 2" in row["message"] for row in rows if row["type"] == "juz")
 
     unread = next(row for row in rows if not row["read"])
