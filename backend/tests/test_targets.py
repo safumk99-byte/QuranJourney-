@@ -62,3 +62,59 @@ def test_monthly_target_excludes_fridays_and_all_applicable_no_class_days(client
         assert result["total_working_days"] == 23
         assert result["no_class_days"] == 2
         assert result["target"] == round(result["base_target"] + result["carry_in"], 2)
+
+
+
+def test_individual_target_pause_excludes_days_and_preserves_reading_progress(client):
+    with main.SessionLocal() as db:
+        student = _student(db)
+        other_student = main.Student(
+            student_code="TARGET-002",
+            name="Unaffected Student",
+            class_name="Hifz A",
+            total_pages=604,
+            completed_pages=0,
+            journey_start_date=date(2026, 11, 1),
+        )
+        db.add(other_student)
+        db.flush()
+        db.add(main.TargetPause(
+            student_id=student.id,
+            start_date=date(2026, 11, 10),
+            end_date=date(2026, 11, 11),
+            reason="Extended class break",
+        ))
+        db.add(main.ReadingEntry(
+            student_id=student.id,
+            entry_date=date(2026, 11, 10),
+            pages="1",
+        ))
+        db.commit()
+
+        holidays = db.query(main.CalendarHoliday).all()
+        paused = main._target_period(student, "week", date(2026, 11, 11), holidays, db)
+        unaffected = main._target_period(other_student, "week", date(2026, 11, 11), holidays, db)
+
+        assert paused["total_working_days"] == 3
+        assert paused["paused_days"] == 2
+        assert paused["completed"] == 1
+        assert paused["no_class_days"] == 0
+        assert unaffected["total_working_days"] == 5
+        assert unaffected["paused_days"] == 0
+
+
+def test_open_target_pause_is_excluded_through_calculation_date(client):
+    with main.SessionLocal() as db:
+        student = _student(db)
+        db.add(main.TargetPause(
+            student_id=student.id,
+            start_date=date(2026, 11, 10),
+            end_date=None,
+            reason="Student on break",
+        ))
+        db.commit()
+
+        result = main._target_period(student, "month", date(2026, 11, 11), [], db)
+
+        assert result["paused_days"] == 2
+        assert result["total_working_days"] == 18
