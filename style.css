@@ -1052,3 +1052,26 @@ img{max-width:100%}
  .character-points-total{padding:13px}
  .character-points-panel .actions,.character-points-panel .actions .btn{width:100%}
 }
+
+
+/* Individual target pause controls */
+.targets-control-panel{margin-bottom:18px;padding:22px}
+.target-control-grid{display:grid;grid-template-columns:minmax(190px,1.3fr) minmax(150px,.7fr) minmax(180px,1fr) auto;gap:12px;align-items:end}
+.target-control-grid label{display:grid;gap:6px;margin:0;font-size:13px;font-weight:700}
+.target-control-grid input,.target-control-grid select{width:100%;min-width:0;margin:0}
+.target-control-actions{display:flex;gap:8px;flex-wrap:wrap}
+.target-control-actions .btn{min-height:42px;white-space:nowrap}
+.target-control-note{margin:12px 0 4px;color:var(--muted);font-size:12px;line-height:1.6}
+.target-history-wrap{margin-top:18px;padding-top:15px;border-top:1px solid var(--line)}
+.target-history-wrap h3{margin:0 0 10px;font-size:14px;color:var(--deep)}
+.target-history-list{display:grid;gap:8px}
+.target-history-item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2)}
+.target-history-item strong,.target-history-item small{display:block}
+.target-history-item strong{font-size:12px;color:var(--text)}
+.target-history-item small{margin-top:4px;font-size:11px;color:var(--muted)}
+.target-history-status{flex:none;padding:4px 8px;border-radius:20px;background:var(--surface);font-size:10px;font-weight:700;color:var(--muted)}
+.target-history-status.is-paused{background:#fff2d9;color:#895500}
+#targetPauseMessage[hidden]{display:none}
+@media(max-width:900px){.target-control-grid{grid-template-columns:1fr 1fr}.target-pause-reason{grid-column:1/-1}.target-control-actions{grid-column:1/-1}}
+@media(max-width:560px){.targets-control-panel{padding:15px}.target-control-grid{grid-template-columns:1fr}.target-pause-reason,.target-control-actions{grid-column:auto}.target-control-actions .btn{flex:1}}
+:root[data-theme="dark"] .target-history-item{background:var(--surface-2)}
