@@ -2247,8 +2247,8 @@ def resume_student_target(student_id: int, data: TargetResumeInput, user: User =
     row = db.scalar(select(TargetPause).where(TargetPause.student_id == student_id, TargetPause.end_date.is_(None)).order_by(TargetPause.start_date.desc()))
     if row is None:
         raise HTTPException(status_code=409, detail="This student's target is not currently paused")
-    if resume_date < row.start_date:
-        raise HTTPException(status_code=422, detail="Resume date cannot be before the pause start date")
+    if resume_date <= row.start_date:
+        raise HTTPException(status_code=422, detail="Resume date must be after the pause start date")
     row.end_date = resume_date - timedelta(days=1)
     row.updated_at = datetime.now(timezone.utc)
     db.commit()
