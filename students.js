@@ -2,11 +2,10 @@
 function assessmentMonth(){return $('characterAssessmentMonth')?.value||today().slice(0,7)}
 function renderCharacterAssessment(){
  const root=$('characterAssessmentRows');if(!root)return;
- const q=String($('characterAssessmentSearch')?.value||'').trim().toLowerCase();
- const cls=$('characterAssessmentClass')?.value||'';
+ const q=String($('characterAssessmentSearch')?.value||'').trim().toLowerCase(),cls=$('characterAssessmentClass')?.value||'';
  const visible=students.filter(s=>(!q||s.name.toLowerCase().includes(q))&&(!cls||(s.className||'Unassigned class')===cls));
  $('characterAssessmentCount').textContent=visible.length+' students';
- root.innerHTML=visible.length?visible.map(s=>{const v=characterScores.get(String(s.apiId))||{cleanliness_points:0,discipline_points:0,worship_points:0};return '<tr data-character-student="'+esc(s.apiId)+'"><td><strong>'+esc(s.name)+'</strong><small style="display:block;color:var(--muted,#71867b)">'+esc(s.className||'Unassigned class')+'</small></td><td><input type="number" min="0" max="10" step="1" data-score="cleanliness_points" value="'+Number(v.cleanliness_points||0)+'" aria-label="Cleanliness score for '+esc(s.name)+'"></td><td><input type="number" min="0" max="10" step="1" data-score="discipline_points" value="'+Number(v.discipline_points||0)+'" aria-label="Discipline score for '+esc(s.name)+'"></td><td><input type="number" min="0" max="10" step="1" data-score="worship_points" value="'+Number(v.worship_points||0)+'" aria-label="Worship score for '+esc(s.name)+'"></td><td><button type="button" class="btn primary assessment-save" data-save-character="'+esc(s.apiId)+'">Save</button></td></tr>'}).join(''):'<tr><td colspan="5">No students match this filter.</td></tr>';
+ root.innerHTML=visible.length?visible.map(s=>{const v=characterScores.get(String(s.apiId))||{cleanliness_points:10,discipline_points:10,worship_points:0};return '<tr data-character-student="'+esc(s.apiId)+'"><td><strong>'+esc(s.name)+'</strong><small style="display:block;color:var(--muted,#71867b)">'+esc(s.className||'Unassigned class')+'</small></td><td><div class="assessment-score-control"><button type="button" class="assessment-minus" data-minus="cleanliness_points" '+(Number(v.cleanliness_points)<=0?'disabled':'')+'>−</button><strong>'+Number(v.cleanliness_points)+'/10</strong></div></td><td><div class="assessment-score-control"><button type="button" class="assessment-minus" data-minus="discipline_points" '+(Number(v.discipline_points)<=0?'disabled':'')+'>−</button><strong>'+Number(v.discipline_points)+'/10</strong></div></td><td><input type="number" min="0" max="10" step="1" data-score="worship_points" value="'+Number(v.worship_points||0)+'" aria-label="Worship score for '+esc(s.name)+'"></td><td><button type="button" class="btn primary assessment-save" data-save-character="'+esc(s.apiId)+'">Save Worship</button></td></tr>'}).join(''):'<tr><td colspan="5">No students match this filter.</td></tr>';
 }
 async function loadCharacterAssessment(){
  const root=$('characterAssessmentRows');if(!root)return;
@@ -14,21 +13,24 @@ async function loadCharacterAssessment(){
  const [year,month]=assessmentMonth().split('-').map(Number);
  try{
   const results=await Promise.all(students.map(async s=>{const v=await window.QuranJourneyAuth.api('/students/'+encodeURIComponent(s.apiId)+'/character-points?year='+year+'&month='+month);return[String(s.apiId),v]}));
-  characterScores=new Map(results);renderCharacterAssessment();
+  characterScores=new Map(results);\n  const current=year===new Date().getFullYear()&&month===new Date().getMonth()+1;\n  if(current){await Promise.all(students.map(async s=>{const key=String(s.apiId),v=characterScores.get(key);if(v?.exists)return;const saved=await window.QuranJourneyAuth.api('/students/'+encodeURIComponent(s.apiId)+'/character-points',{method:'PUT',body:JSON.stringify({year,month,cleanliness_points:10,discipline_points:10,worship_points:0})});characterScores.set(key,{...saved,exists:true})}));}\n  renderCharacterAssessment();
   $('characterAssessmentMessage').textContent='Scores loaded for '+assessmentMonth()+'.';
  }catch(err){root.innerHTML='<tr><td colspan="5">Could not load monthly scores: '+esc(err.message)+'</td></tr>';$('characterAssessmentMessage').textContent='Unable to load assessment scores.'}
 }
-async function saveCharacterAssessment(studentId,button){
+async function saveCharacterAssessment(studentId,button,changedField=null){
  const row=button.closest('tr');if(!row)return;
- const inputs=[...row.querySelectorAll('[data-score]')],values={};
- for(const input of inputs){const n=Number(input.value);if(!Number.isInteger(n)||n<0||n>10){input.focus();$('characterAssessmentMessage').textContent='Each score must be a whole number from 0 to 10.';return}values[input.dataset.score]=n}
+ const key=String(studentId),prior=characterScores.get(key)||{cleanliness_points:10,discipline_points:10,worship_points:0};
+ const wi=row.querySelector('[data-score="worship_points"]'),worship=Number(wi?.value);
+ if(!Number.isInteger(worship)||worship<0||worship>10){wi?.focus();$('characterAssessmentMessage').textContent='Worship score must be a whole number from 0 to 10.';return}
+ const values={cleanliness_points:Number(prior.cleanliness_points),discipline_points:Number(prior.discipline_points),worship_points:worship};
+ if(changedField)values[changedField]=Math.max(0,Number(prior[changedField])-1);
  const [year,month]=assessmentMonth().split('-').map(Number);
  button.disabled=true;button.textContent='Saving…';row.classList.add('is-saving');
  try{
   const saved=await window.QuranJourneyAuth.api('/students/'+encodeURIComponent(studentId)+'/character-points',{method:'PUT',body:JSON.stringify({year,month,...values})});
-  characterScores.set(String(studentId),saved);
-  $('characterAssessmentMessage').textContent='Scores saved for '+(students.find(s=>String(s.apiId)===String(studentId))?.name||'student')+' · '+assessmentMonth()+'.';
-  button.textContent='Saved';
+  characterScores.set(key,{...saved,exists:true});
+  $('characterAssessmentMessage').textContent='Assessment saved for '+(students.find(s=>String(s.apiId)===key)?.name||'student')+' · '+assessmentMonth()+'.';
+  if(changedField)renderCharacterAssessment();else button.textContent='Saved';
  }catch(err){$('characterAssessmentMessage').textContent='Could not save scores: '+err.message;button.textContent='Retry'}
  finally{button.disabled=false;row.classList.remove('is-saving')}
 }
@@ -40,7 +42,7 @@ function setupCharacterAssessment(){
  month.addEventListener('change',loadCharacterAssessment);
  cls.addEventListener('change',renderCharacterAssessment);
  $('characterAssessmentSearch').addEventListener('input',renderCharacterAssessment);
- $('characterAssessmentRows').addEventListener('click',e=>{const b=e.target.closest('[data-save-character]');if(b)saveCharacterAssessment(b.dataset.saveCharacter,b)});
+ $('characterAssessmentRows').addEventListener('click',e=>{const m=e.target.closest('[data-minus]');if(m){const row=m.closest('tr');if(row)saveCharacterAssessment(row.dataset.characterStudent,m,m.dataset.minus);return}const b=e.target.closest('[data-save-character]');if(b)saveCharacterAssessment(b.dataset.saveCharacter,b)});
  loadCharacterAssessment();
 }
 async function loadDailyProgress(){const date=today();dailyProgressLoadedFor=date;const results=await Promise.all(students.map(async s=>{try{const rows=await window.QuranJourneyAuth.api('/students/'+encodeURIComponent(s.apiId)+'/reading');paceEntriesByStudent.set(s.id,Array.isArray(rows)?rows:[]);const todays=rows.filter(e=>String(e.date||e.entry_date||'').slice(0,10)===date);const has=(e,type)=>Boolean(type==='new'?(reportRange(e)||e.new_lesson):type==='recent'?(reportRange(e,'recent_')||e.recent_revision):(reportRange(e,'general_')||e.general_revision));return[s.id,{newLesson:todays.some(e=>has(e,'new')),recent:todays.some(e=>has(e,'recent')),general:todays.some(e=>has(e,'general'))}]}catch(_){paceEntriesByStudent.set(s.id,[]);return[s.id,null]}}));dailyProgressByStudent.clear();results.forEach(([id,status])=>dailyProgressByStudent.set(id,status));render()}function renderParentStudentOptions(){
