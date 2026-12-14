@@ -2015,6 +2015,18 @@ def monthly_points_ranking(year: int = Query(ge=2000, le=2100), month: int = Que
     }
     chars = db.scalars(select(MonthlyCharacterPoints).where(MonthlyCharacterPoints.student_id.in_(ids or {-1}), MonthlyCharacterPoints.year == year, MonthlyCharacterPoints.month == month)).all()
     char_by_id = {r.student_id: r for r in chars}
+    worship_rows = db.scalars(select(DailyWorshipRecord).where(
+        DailyWorshipRecord.student_id.in_(ids or {-1}),
+        DailyWorshipRecord.worship_date >= start,
+        DailyWorshipRecord.worship_date < end,
+    )).all()
+    worship_totals = {}
+    worship_weights = {"subh": 5, "zuhr": 4, "asr": 4, "maghrib": 4, "isha": 4, "hadad": 2, "tasbeeh": 2}
+    for record in worship_rows:
+        earned = sum(weight for field, weight in worship_weights.items() if getattr(record, field))
+        bucket = worship_totals.setdefault(record.student_id, {"earned": 0, "days": 0})
+        bucket["earned"] += earned
+        bucket["days"] += 1
     exams = {}
     for row in db.scalars(select(ExamSession).where(
         ExamSession.student_id.in_(ids or {-1}),
@@ -2040,7 +2052,8 @@ def monthly_points_ranking(year: int = Query(ge=2000, le=2100), month: int = Que
         attendance = round(present / len(work) * 10, 2) if work else 0.0
         cleanliness = c.cleanliness_points if c else 10
         discipline = c.discipline_points if c else 10
-        worship = c.worship_points if c else 0
+        worship_data = worship_totals.get(st.id)
+        worship = round((worship_data["earned"] / (worship_data["days"] * 25)) * 10, 2) if worship_data and worship_data["days"] else (c.worship_points if c else 0)
         hifz = round(hifz_points.get(st.id, 0), 2)
         pareeksha = exams.get(st.id, 0)
         total = cleanliness + discipline + attendance + worship + hifz + pareeksha
