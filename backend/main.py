@@ -174,6 +174,28 @@ class TargetPauseInput(BaseModel):
         return value
 
 
+class TargetBulkPauseInput(BaseModel):
+    class_name: str = Field(min_length=1, max_length=100)
+    except_student_ids: list[int] = Field(default_factory=list)
+    start_date: date | None = None
+    reason: str = Field(min_length=1, max_length=240)
+
+    @field_validator("class_name", "reason")
+    @classmethod
+    def clean_bulk_pause_text(cls, value):
+        value = value.strip()
+        if not value:
+            raise ValueError("Class and pause reason are required")
+        return value
+
+    @field_validator("except_student_ids")
+    @classmethod
+    def unique_except_students(cls, value):
+        if len(value) != len(set(value)):
+            raise ValueError("Duplicate except student IDs are not allowed")
+        return value
+
+
 class TargetResumeInput(BaseModel):
     resume_date: date | None = None
 
@@ -2332,6 +2354,38 @@ def list_target_pauses(user: User = Depends(require_teacher), db: Session = Depe
         "end_date": pause.end_date.isoformat() if pause.end_date else None,
         "reason": pause.reason, "active": pause.end_date is None,
     } for pause, student in rows if allowed is None or student.id in allowed]
+
+
+@app.post("/targets/classes/pause")
+def pause_class_targets(data: TargetBulkPauseInput, user: User = Depends(require_teacher), db: Session = Depends(get_db)):
+    today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
+    start_date = data.start_date or today
+    if start_date > today:
+        raise HTTPException(status_code=422, detail="Pause start date cannot be in the future")
+    students = db.scalars(select(Student).where(Student.is_active.is_(True), (Student.class_name.is_(None) if data.class_name == "Unassigned class" else Student.class_name == data.class_name)).order_by(Student.id)).all()
+    if not students:
+        raise HTTPException(status_code=404, detail="No active students found in the selected class")
+    allowed = allowed_student_ids(user, db)
+    class_ids = {student.id for student in students}
+    if allowed is not None and not class_ids.issubset(allowed):
+        raise HTTPException(status_code=403, detail="You do not have access to every student in this class")
+    except_ids = set(data.except_student_ids)
+    if not except_ids.issubset(class_ids):
+        raise HTTPException(status_code=422, detail="Except students must belong to the selected class")
+    targets = [student for student in students if student.id not in except_ids]
+    if not targets:
+        raise HTTPException(status_code=422, detail="Select at least one student to pause")
+    target_ids = [student.id for student in targets]
+    active_rows = db.scalars(select(TargetPause).where(TargetPause.student_id.in_(target_ids), TargetPause.end_date.is_(None))).all()
+    overlap_rows = db.scalars(select(TargetPause).where(TargetPause.student_id.in_(target_ids), TargetPause.start_date <= today, or_(TargetPause.end_date.is_(None), TargetPause.end_date >= start_date))).all()
+    conflict_ids = {row.student_id for row in active_rows + overlap_rows}
+    if conflict_ids:
+        names = [student.name for student in targets if student.id in conflict_ids]
+        raise HTTPException(status_code=409, detail={"message": "Some selected students already have an active or overlapping pause", "students": names})
+    rows = [TargetPause(student_id=student.id, start_date=start_date, reason=data.reason) for student in targets]
+    db.add_all(rows)
+    db.commit()
+    return {"class_name": data.class_name, "paused_count": len(rows), "except_count": len(except_ids), "except_student_ids": sorted(except_ids), "start_date": start_date.isoformat(), "reason": data.reason, "paused_students": [{"student_id": student.id, "student_name": student.name} for student in targets]}
 
 
 @app.post("/targets/students/{student_id}/pause")
