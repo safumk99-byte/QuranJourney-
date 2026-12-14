@@ -1966,8 +1966,9 @@ def monthly_points_ranking(year: int = Query(ge=2000, le=2100), month: int = Que
             work = set(by_day)
         present = sum(1 for values in by_day.values() if values and all(v in {"present", "late"} for v in values))
         attendance = round(present / len(work) * 10, 2) if work else 0.0
-        cleanliness = c.cleanliness_points if c else 0
-        discipline = c.discipline_points if c else 0
+        default_character = year == date.today().year and month == date.today().month
+        cleanliness = c.cleanliness_points if c else (10 if default_character else 0)
+        discipline = c.discipline_points if c else (10 if default_character else 0)
         worship = c.worship_points if c else 0
         hifz = round(hifz_points.get(st.id, 0), 2)
         pareeksha = exams.get(st.id, 0)
