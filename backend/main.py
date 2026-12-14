@@ -123,6 +123,16 @@ class CalendarHoliday(Base):
     category: Mapped[str | None] = mapped_column(String(80), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), index=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+    exclusions: Mapped[list["CalendarHolidayExclusion"]] = relationship(back_populates="holiday", cascade="all, delete-orphan")
+
+
+class CalendarHolidayExclusion(Base):
+    __tablename__ = "calendar_holiday_exclusions"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    holiday_id: Mapped[int] = mapped_column(ForeignKey("calendar_holidays.id", ondelete="CASCADE"), index=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("students.id", ondelete="CASCADE"), index=True)
+    holiday: Mapped[CalendarHoliday] = relationship(back_populates="exclusions")
+    __table_args__ = (UniqueConstraint("holiday_id", "student_id", name="uq_calendar_holiday_student_exclusion"),)
 
 
 class TargetPause(Base):
@@ -158,6 +168,14 @@ class CalendarHolidayInput(BaseModel):
     reason: str | None = Field(default=None, max_length=240)
     class_name: str | None = Field(default=None, max_length=100)
     category: str | None = Field(default=None, max_length=80)
+    excluded_student_ids: list[int] = Field(default_factory=list)
+
+    @field_validator("excluded_student_ids")
+    @classmethod
+    def unique_excluded_student_ids(cls, value):
+        if len(value) != len(set(value)):
+            raise ValueError("Duplicate excluded student IDs are not allowed")
+        return value
 
     @field_validator("reason")
     @classmethod
@@ -2000,15 +2018,29 @@ def points_leaderboard(year: int = Query(default=date.today().year, ge=2000, le=
         item["rank"] = rank
     return result
 
+def _validate_holiday_exclusions(data: CalendarHolidayInput, db: Session) -> None:
+    if not data.excluded_student_ids:
+        return
+    students = db.scalars(select(Student).where(Student.id.in_(data.excluded_student_ids), Student.is_active.is_(True))).all()
+    if len(students) != len(data.excluded_student_ids):
+        raise HTTPException(status_code=422, detail="One or more excluded students do not exist or are inactive")
+    if data.class_name:
+        wrong_class = [s.id for s in students if (s.class_name or "Unassigned class") != data.class_name]
+        if wrong_class:
+            raise HTTPException(status_code=422, detail="Excluded students must belong to the selected class")
+
+
 @app.get("/calendar/holidays")
 def list_calendar_holidays(user: User = Depends(current_user), db: Session = Depends(get_db)):
     rows = db.scalars(select(CalendarHoliday).order_by(CalendarHoliday.holiday_date)).all()
-    return [{"id": r.id, "date": r.holiday_date.isoformat(), "reason": r.reason, "class_name": r.class_name, "category": r.category} for r in rows]
+    return [{"id": r.id, "date": r.holiday_date.isoformat(), "reason": r.reason, "class_name": r.class_name, "category": r.category, "excluded_student_ids": [x.student_id for x in r.exclusions]} for r in rows]
 
 
 @app.post("/calendar/holidays", status_code=201)
 def create_calendar_holiday(data: CalendarHolidayInput, user: User = Depends(require_teacher), db: Session = Depends(get_db)):
+    _validate_holiday_exclusions(data, db)
     row = CalendarHoliday(holiday_date=data.holiday_date, reason=data.reason, class_name=data.class_name, category=data.category)
+    row.exclusions = [CalendarHolidayExclusion(student_id=student_id) for student_id in data.excluded_student_ids]
     db.add(row)
     try:
         db.commit()
@@ -2024,8 +2056,10 @@ def update_calendar_holiday(holiday_id: int, data: CalendarHolidayInput, user: U
     row = db.get(CalendarHoliday, holiday_id)
     if row is None:
         raise HTTPException(status_code=404, detail="Holiday not found")
+    _validate_holiday_exclusions(data, db)
     row.holiday_date, row.reason = data.holiday_date, data.reason
     row.class_name, row.category = data.class_name, data.category
+    row.exclusions = [CalendarHolidayExclusion(student_id=student_id) for student_id in data.excluded_student_ids]
     row.updated_at = datetime.now(timezone.utc)
     try:
         db.commit()
@@ -2139,6 +2173,7 @@ def _target_period(student: Student, kind: str, today: date, holidays: list[Cale
         closed_dates = {
             holiday.holiday_date for holiday in holidays
             if (not holiday.class_name or holiday.class_name == (student.class_name or "Unassigned class"))
+            and student.id not in {x.student_id for x in holiday.exclusions}
             and period_start <= holiday.holiday_date <= period_end
         }
         paused_dates = _target_pause_dates(student.id, period_start, period_end, db)
@@ -2381,7 +2416,7 @@ def get_monthly_attendance_score(
             working_query = working_query.where(Attendance.student_id == student_id)
     working_dates = set(db.scalars(working_query.distinct()).all())
     holiday_rows = db.scalars(select(CalendarHoliday).where(CalendarHoliday.holiday_date >= start, CalendarHoliday.holiday_date < end)).all()
-    excluded_dates = {h.holiday_date for h in holiday_rows if not h.class_name or h.class_name == (student.class_name or "Unassigned class")}
+    excluded_dates = {h.holiday_date for h in holiday_rows if (not h.class_name or h.class_name == (student.class_name or "Unassigned class")) and student_id not in {x.student_id for x in h.exclusions}}
     working_dates.difference_update(excluded_dates)
 
     student_rows = db.scalars(select(Attendance).where(
@@ -2438,8 +2473,6 @@ def attendance_reminders(user: User = Depends(require_teacher), db: Session = De
     if not by_class:
         return []
     holiday_rows = db.scalars(select(CalendarHoliday).where(CalendarHoliday.holiday_date == today)).all()
-    global_holiday = any(not (h.class_name or "").strip() for h in holiday_rows)
-    holiday_classes = {str(h.class_name).strip() for h in holiday_rows if (h.class_name or "").strip()}
     from urllib.parse import quote
     results = []
     for period in due:
@@ -2447,15 +2480,17 @@ def attendance_reminders(user: User = Depends(require_teacher), db: Session = De
             Attendance.attendance_date == today, Attendance.period == period["period"]
         )).all())
         for class_name, student_ids in by_class.items():
-            if global_holiday or class_name in holiday_classes:
+            applicable_holiday = next((h for h in holiday_rows if not (h.class_name or "").strip() or str(h.class_name).strip() == class_name), None)
+            eligible_ids = student_ids if applicable_holiday is None else [sid for sid in student_ids if sid in {x.student_id for x in applicable_holiday.exclusions}]
+            if not eligible_ids:
                 continue
-            missing = sum(student_id not in saved_ids for student_id in student_ids)
+            missing = sum(student_id not in saved_ids for student_id in eligible_ids)
             if missing:
                 results.append({
                     "date": today.isoformat(), "class_name": class_name,
                     "period": period["period"], "period_label": period["label"],
                     "period_time": period["start"] + "–" + period["end"],
-                    "missing_count": missing, "student_count": len(student_ids),
+                    "missing_count": missing, "student_count": len(eligible_ids),
                     "url": "./attendance.html?date=" + today.isoformat() + "&class=" + quote(class_name) + "&period=" + str(period["period"]),
                 })
     return results
@@ -2476,7 +2511,7 @@ def add_attendance(student_id: int, data: AttendanceInput, user: User = Depends(
     day = data.attendance_date.date()
     student = db.get(Student, student_id)
     no_class = db.scalar(select(CalendarHoliday).where(CalendarHoliday.holiday_date == day).limit(1))
-    if no_class and (not no_class.class_name or no_class.class_name == (student.class_name or "Unassigned class")):
+    if no_class and (not no_class.class_name or no_class.class_name == (student.class_name or "Unassigned class")) and student_id not in {x.student_id for x in no_class.exclusions}:
         raise HTTPException(status_code=409, detail="No class is scheduled for this date: " + (no_class.reason or no_class.category or "No class"))
     row = db.scalar(select(Attendance).where(Attendance.student_id == student_id, Attendance.attendance_date == day, Attendance.period == data.period).order_by(Attendance.id.desc()))
     previous_status = row.status if row else None

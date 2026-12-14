@@ -118,3 +118,34 @@ def test_open_target_pause_is_excluded_through_calculation_date(client):
 
         assert result["paused_days"] == 18
         assert result["total_working_days"] == 7
+
+
+def test_no_class_day_exclusion_only_affects_selected_student(client):
+    with main.SessionLocal() as db:
+        excluded = _student(db)
+        included = main.Student(
+            student_code="TARGET-EXCLUDED-002",
+            name="Normally Affected Student",
+            class_name="Hifz A",
+            total_pages=604,
+            completed_pages=0,
+            journey_start_date=date(2026, 11, 1),
+        )
+        db.add(included)
+        db.flush()
+        db.add(main.CalendarHoliday(
+            holiday_date=date(2026, 11, 10),
+            reason="Class holiday",
+            class_name="Hifz A",
+            exclusions=[main.CalendarHolidayExclusion(student_id=excluded.id)],
+        ))
+        db.commit()
+
+        holidays = db.query(main.CalendarHoliday).all()
+        excluded_result = main._target_period(excluded, "week", date(2026, 11, 11), holidays, db)
+        included_result = main._target_period(included, "week", date(2026, 11, 11), holidays, db)
+
+        assert excluded_result["total_working_days"] == 6
+        assert excluded_result["no_class_days"] == 0
+        assert included_result["total_working_days"] == 5
+        assert included_result["no_class_days"] == 1
