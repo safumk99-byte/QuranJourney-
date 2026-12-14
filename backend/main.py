@@ -2362,7 +2362,7 @@ def pause_class_targets(data: TargetBulkPauseInput, user: User = Depends(require
     start_date = data.start_date or today
     if start_date > today:
         raise HTTPException(status_code=422, detail="Pause start date cannot be in the future")
-    students = db.scalars(select(Student).where(Student.is_active.is_(True), Student.class_name == data.class_name).order_by(Student.id)).all()
+    students = db.scalars(select(Student).where(Student.is_active.is_(True), (Student.class_name.is_(None) if data.class_name == "Unassigned class" else Student.class_name == data.class_name)).order_by(Student.id)).all()
     if not students:
         raise HTTPException(status_code=404, detail="No active students found in the selected class")
     allowed = allowed_student_ids(user, db)
