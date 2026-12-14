@@ -156,6 +156,7 @@ def test_class_target_pause_excludes_selected_students(client):
     headers = {"Authorization": f"Bearer {token}"}
     with main.SessionLocal() as db:
         first = _student(db)
+        first_id = first.id
         excepted = main.Student(student_code="TARGET-EXCEPT-002", name="Except Student", class_name="Hifz A", total_pages=604, completed_pages=0, journey_start_date=date(2026, 11, 1))
         third = main.Student(student_code="TARGET-003", name="Third Student", class_name="Hifz A", total_pages=604, completed_pages=0, journey_start_date=date(2026, 11, 1))
         other_class = main.Student(student_code="TARGET-OTHER-004", name="Other Class Student", class_name="Hifz B", total_pages=604, completed_pages=0, journey_start_date=date(2026, 11, 1))
@@ -171,7 +172,7 @@ def test_class_target_pause_excludes_selected_students(client):
     assert response.json()["except_count"] == 1
     with main.SessionLocal() as db:
         paused_ids = {row.student_id for row in db.query(main.TargetPause).all()}
-        assert first.id in paused_ids
+        assert first_id in paused_ids
         assert third_id in paused_ids
         assert excepted_id not in paused_ids
         assert other_id not in paused_ids
