@@ -65,6 +65,23 @@ async function saveProgressSection(section){
 }
 $('entryForm').addEventListener('submit',async e=>{e.preventDefault();await saveProgressSection('lesson')});
 document.querySelectorAll('[data-save-section]').forEach(btn=>btn.addEventListener('click',()=>saveProgressSection(btn.dataset.saveSection)));
+async function saveThamam(){
+ const button=$('thamamBtn');
+ if(busy||!student||!button)return;
+ clearError();
+ const date=$('entryDate').value;
+ if(!date||date>latestProgressDate()){$('entryDate').max=latestProgressDate();showError('Please choose today or tomorrow’s date.');return}
+ if(entries.some(e=>entryDate(e)===date&&String(e.remarks||'').trim().toLowerCase()==='thamam')){showError('Thamam is already recorded for this date.');return}
+ busy=true;button.disabled=true;
+ try{
+  await auth.api('/students/'+encodeURIComponent(studentId)+'/reading',{method:'POST',body:JSON.stringify({entry_date:date+'T00:00:00',pages:'0',recent_pages:'0',general_pages:'0',remarks:'Thamam'})});
+  await load();
+  showError('Thamam saved successfully.');
+ }catch(err){showError('Could not save Thamam: '+err.message)}
+ finally{busy=false;button.disabled=false}
+}
+$('thamamBtn').addEventListener('click',saveThamam);
+
 $('saveAddBtn').addEventListener('click',()=>{if(busy||$('entryId').value)return;saveAndAddAnother=true;$('entryForm').requestSubmit()});$('cancelBtn').addEventListener('click',reset);
 function startEditingEntry(x){if(!x)return;$('entryId').value=x.id;$('entryDate').value=entryDate(x);$('lessonPages').value=String(Number(x.pages)||0);$('recentPages').value=String(Number(x.recent_pages)||0);$('generalPages').value=String(Number(x.general_pages)||0);if(x.start_surah){$('startSurah').value=String(x.start_surah);fillAyahs('startAyah','startSurah',x.start_ayah)}if(x.end_surah){$('endSurah').value=String(x.end_surah);fillAyahs('endAyah','endSurah',x.end_ayah)}for(const prefix of ['recent','general']){const ids=rangeIds(prefix),vals=[x[prefix+'_start_surah']??x[prefix+'StartSurah'],x[prefix+'_start_ayah']??x[prefix+'StartAyah'],x[prefix+'_end_surah']??x[prefix+'EndSurah'],x[prefix+'_end_ayah']??x[prefix+'EndAyah']];if(vals.every(Boolean)){$(ids.ss).value=String(vals[0]);fillAyahs(ids.sa,ids.ss,vals[1]);$(ids.es).value=String(vals[2]);fillAyahs(ids.ea,ids.es,vals[3])}}$('lessonPages').value=entryPages(x);$('remarks').value=x.remarks||'';$('formTitle').textContent='Edit Daily Progress';$('saveBtn').textContent='Save Changes';$('saveBtn').hidden=false;$('saveAddBtn').hidden=true;$('cancelBtn').hidden=false;updatePoints();window.scrollTo({top:0,behavior:'smooth'})}
 async function deleteEntry(x){if(!x||!confirm('Delete this progress entry?'))return;clearError();try{await auth.api('/students/'+encodeURIComponent(studentId)+'/reading/'+encodeURIComponent(x.id),{method:'DELETE'});await load()}catch(err){showError('Could not delete the reading entry: '+err.message)}}
