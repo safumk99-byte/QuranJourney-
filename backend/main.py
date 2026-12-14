@@ -107,6 +107,21 @@ class MonthlyCharacterPoints(Base):
     worship_points: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     __table_args__ = (UniqueConstraint("student_id", "year", "month", name="uq_monthly_character_student_month"),)
 
+class DailyWorshipRecord(Base):
+    __tablename__ = "daily_worship_records"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("students.id", ondelete="CASCADE"), index=True)
+    worship_date: Mapped[date] = mapped_column(Date, index=True)
+    subh: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    zuhr: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    asr: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    maghrib: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    isha: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    hadad: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    tasbeeh: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+    __table_args__ = (UniqueConstraint("student_id", "worship_date", name="uq_daily_worship_student_date"),)
+
 class ParentStudent(Base):
     __tablename__ = "parent_students"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -549,6 +564,21 @@ class MonthlyCharacterPointsInput(BaseModel):
     cleanliness_points: int = Field(default=0, ge=0, le=10)
     discipline_points: int = Field(default=0, ge=0, le=10)
     worship_points: int = Field(default=0, ge=0, le=10)
+
+class DailyWorshipStudentInput(BaseModel):
+    student_id: int = Field(gt=0)
+    subh: bool = False
+    zuhr: bool = False
+    asr: bool = False
+    maghrib: bool = False
+    isha: bool = False
+    hadad: bool = False
+    tasbeeh: bool = False
+
+class DailyWorshipBulkInput(BaseModel):
+    worship_date: date
+    class_name: str = Field(min_length=1, max_length=100)
+    records: list[DailyWorshipStudentInput] = Field(min_length=1, max_length=500)
 
 class StudentUpdateInput(BaseModel):
     student_code: str | None = Field(default=None, min_length=1, max_length=80)
@@ -1918,6 +1948,48 @@ def save_monthly_character_points(student_id: int, data: MonthlyCharacterPointsI
     row.cleanliness_points, row.discipline_points, row.worship_points = data.cleanliness_points, data.discipline_points, data.worship_points
     db.commit()
     return {"student_id": student_id, **data.model_dump()}
+
+@app.get("/worship/daily")
+def get_daily_worship(worship_date: date = Query(alias="date"), class_name: str = Query(min_length=1, max_length=100), user: User = Depends(require_teacher), db: Session = Depends(get_db)):
+    students = db.scalars(select(Student).where(Student.is_active.is_(True), Student.class_name == class_name).order_by(Student.name)).all()
+    ids = [student.id for student in students]
+    rows = db.scalars(select(DailyWorshipRecord).where(DailyWorshipRecord.worship_date == worship_date, DailyWorshipRecord.student_id.in_(ids))).all() if ids else []
+    by_student = {row.student_id: row for row in rows}
+    fields = ("subh", "zuhr", "asr", "maghrib", "isha", "hadad", "tasbeeh")
+    return {
+        "date": worship_date.isoformat(),
+        "class_name": class_name,
+        "students": [{
+            "student_id": student.id,
+            "student_code": student.student_code,
+            "name": student.name,
+            "recorded": student.id in by_student,
+            **({field: bool(getattr(by_student[student.id], field)) for field in fields} if student.id in by_student else {field: False for field in fields})
+        } for student in students]
+    }
+
+@app.put("/worship/daily")
+def save_daily_worship(data: DailyWorshipBulkInput, user: User = Depends(require_teacher), db: Session = Depends(get_db)):
+    if not data.class_name.strip():
+        raise HTTPException(status_code=422, detail="Class is required")
+    student_ids = [item.student_id for item in data.records]
+    if len(student_ids) != len(set(student_ids)):
+        raise HTTPException(status_code=422, detail="Duplicate student records are not allowed")
+    students = db.scalars(select(Student).where(Student.id.in_(student_ids), Student.is_active.is_(True), Student.class_name == data.class_name)).all()
+    if len(students) != len(student_ids):
+        raise HTTPException(status_code=422, detail="One or more students do not belong to the selected active class")
+    fields = ("subh", "zuhr", "asr", "maghrib", "isha", "hadad", "tasbeeh")
+    existing = db.scalars(select(DailyWorshipRecord).where(DailyWorshipRecord.worship_date == data.worship_date, DailyWorshipRecord.student_id.in_(student_ids))).all()
+    by_student = {row.student_id: row for row in existing}
+    for item in data.records:
+        row = by_student.get(item.student_id)
+        if row is None:
+            row = DailyWorshipRecord(student_id=item.student_id, worship_date=data.worship_date)
+            db.add(row)
+        for field in fields:
+            setattr(row, field, getattr(item, field))
+    db.commit()
+    return {"date": data.worship_date.isoformat(), "class_name": data.class_name, "saved_students": len(student_ids), "status": "saved"}
 
 @app.get("/points/monthly-ranking")
 def monthly_points_ranking(year: int = Query(ge=2000, le=2100), month: int = Query(ge=1, le=12), user: User = Depends(require_teacher), db: Session = Depends(get_db)):
