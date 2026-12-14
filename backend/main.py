@@ -2473,8 +2473,6 @@ def attendance_reminders(user: User = Depends(require_teacher), db: Session = De
     if not by_class:
         return []
     holiday_rows = db.scalars(select(CalendarHoliday).where(CalendarHoliday.holiday_date == today)).all()
-    global_holiday = any(not (h.class_name or "").strip() for h in holiday_rows)
-    holiday_classes = {str(h.class_name).strip() for h in holiday_rows if (h.class_name or "").strip()}
     from urllib.parse import quote
     results = []
     for period in due:
@@ -2482,15 +2480,17 @@ def attendance_reminders(user: User = Depends(require_teacher), db: Session = De
             Attendance.attendance_date == today, Attendance.period == period["period"]
         )).all())
         for class_name, student_ids in by_class.items():
-            if global_holiday or class_name in holiday_classes:
+            applicable_holiday = next((h for h in holiday_rows if not (h.class_name or "").strip() or str(h.class_name).strip() == class_name), None)
+            eligible_ids = student_ids if applicable_holiday is None else [sid for sid in student_ids if sid in {x.student_id for x in applicable_holiday.exclusions}]
+            if not eligible_ids:
                 continue
-            missing = sum(student_id not in saved_ids for student_id in student_ids)
+            missing = sum(student_id not in saved_ids for student_id in eligible_ids)
             if missing:
                 results.append({
                     "date": today.isoformat(), "class_name": class_name,
                     "period": period["period"], "period_label": period["label"],
                     "period_time": period["start"] + "–" + period["end"],
-                    "missing_count": missing, "student_count": len(student_ids),
+                    "missing_count": missing, "student_count": len(eligible_ids),
                     "url": "./attendance.html?date=" + today.isoformat() + "&class=" + quote(class_name) + "&period=" + str(period["period"]),
                 })
     return results
