@@ -12,10 +12,10 @@
 <script src="./auth.js"></script>
 <script>document.documentElement.style.visibility='hidden';if(window.QuranJourneyAuth.requireRole(['teacher']))document.documentElement.style.visibility='visible';</script>
 <style>
-.character-score-control{display:grid;grid-template-columns:minmax(0,1fr) 48px;gap:10px;align-items:center}
+.character-score-control{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;gap:8px;align-items:center}
 .character-score-control input{width:100%;min-width:0}
-.character-minus{width:48px;height:48px;border:1px solid var(--border,#d5e4da);border-radius:12px;background:var(--surface,#fff);color:var(--text,#17483b);font-size:25px;font-weight:700}
-.character-minus:disabled{opacity:.4}
+.character-stepper{width:48px;height:48px;border:1px solid var(--border,#d5e4da);border-radius:12px;background:var(--surface,#fff);color:var(--text,#17483b);font-size:25px;font-weight:700}
+.character-stepper:disabled{opacity:.4}
 .character-point-field small{display:block}
 @media(max-width:520px){.character-points-fields{grid-template-columns:1fr}}
 </style>
@@ -26,7 +26,7 @@
 <section class="targets-hero">
 <div class="eyebrow">STUDENT DEVELOPMENT</div>
 <h1>Character &amp; Values Points</h1>
-<p>Select a student and month. Cleanliness and Discipline start at 10 points; use minus to deduct points. Enter Worship separately.</p>
+<p>Select a student and month. Cleanliness and Discipline start at 10 points; use plus or minus to adjust points. Enter Worship separately.</p>
 </section>
 <section class="panel character-points-panel">
 <div class="section-head">
@@ -44,8 +44,8 @@
 </div>
 <div class="character-student-summary" id="characterStudentSummary" hidden></div>
 <div class="character-points-fields">
-<label class="character-point-field"><span>Cleanliness Points</span><div class="character-score-control"><input id="cleanlinessPoints" type="number" min="0" max="10" step="1" value="10" required><button class="character-minus" type="button" data-deduct="cleanlinessPoints" aria-label="Deduct one cleanliness point">−</button></div><small>Cleanliness and personal hygiene · 0–10</small></label>
-<label class="character-point-field"><span>Discipline Points</span><div class="character-score-control"><input id="disciplinePoints" type="number" min="0" max="10" step="1" value="10" required><button class="character-minus" type="button" data-deduct="disciplinePoints" aria-label="Deduct one discipline point">−</button></div><small>Good conduct and self-discipline · 0–10</small></label>
+<label class="character-point-field"><span>Cleanliness Points</span><div class="character-score-control"><button class="character-stepper" type="button" data-adjust="cleanlinessPoints" data-step="-1" aria-label="Deduct one cleanliness point">−</button><input id="cleanlinessPoints" type="number" min="0" max="10" step="1" value="10" required><button class="character-stepper" type="button" data-adjust="cleanlinessPoints" data-step="1" aria-label="Add one cleanliness point">+</button></div><small>Cleanliness and personal hygiene · 0–10</small></label>
+<label class="character-point-field"><span>Discipline Points</span><div class="character-score-control"><button class="character-stepper" type="button" data-adjust="disciplinePoints" data-step="-1" aria-label="Deduct one discipline point">−</button><input id="disciplinePoints" type="number" min="0" max="10" step="1" value="10" required><button class="character-stepper" type="button" data-adjust="disciplinePoints" data-step="1" aria-label="Add one discipline point">+</button></div><small>Good conduct and self-discipline · 0–10</small></label>
 <label class="character-point-field"><span>Worship Points</span><input id="worshipPoints" type="number" min="0" max="10" step="1" value="0" required><small>Worship and religious practice · 0–10</small></label>
 </div>
 <div class="character-points-total"><span>Total Character Points</span><strong id="characterPointsTotal">20 / 30</strong></div>
