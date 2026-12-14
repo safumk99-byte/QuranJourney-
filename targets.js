@@ -45,7 +45,8 @@ async function pauseClassExceptSelected(){
  finally{controlBusy=false;renderPauseControls();renderBulkExceptOptions()}
 }
 function renderPauseControls(){
- populateBulkPauseOptions();\n const student=selectedStudent(),active=pauses.find(p=>String(p.student_id)===String(student?.id)&&p.active);
+ populateBulkPauseOptions();
+ const student=selectedStudent(),active=pauses.find(p=>String(p.student_id)===String(student?.id)&&p.active);
  $('targetControlStatus').textContent=!student?'Select a student':active?'Target paused':'Target active';
  $('pauseStudentTarget').disabled=!student||!!active||controlBusy;
  $('resumeStudentTarget').disabled=!student||!active||controlBusy;
