@@ -149,3 +149,44 @@ def test_no_class_day_exclusion_only_affects_selected_student(client):
         assert excluded_result["no_class_days"] == 0
         assert included_result["total_working_days"] == 5
         assert included_result["no_class_days"] == 1
+
+
+def test_class_target_pause_excludes_selected_students(client):
+    token = client.post("/auth/login", json={"login_id": "test_teacher", "password": "Test-Teacher-Password-123!"}).json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+    with main.SessionLocal() as db:
+        first = _student(db)
+        excepted = main.Student(student_code="TARGET-EXCEPT-002", name="Except Student", class_name="Hifz A", total_pages=604, completed_pages=0, journey_start_date=date(2026, 11, 1))
+        third = main.Student(student_code="TARGET-003", name="Third Student", class_name="Hifz A", total_pages=604, completed_pages=0, journey_start_date=date(2026, 11, 1))
+        other_class = main.Student(student_code="TARGET-OTHER-004", name="Other Class Student", class_name="Hifz B", total_pages=604, completed_pages=0, journey_start_date=date(2026, 11, 1))
+        db.add_all([excepted, third, other_class])
+        db.commit()
+        excepted_id, third_id, other_id = excepted.id, third.id, other_class.id
+    response = client.post("/targets/classes/pause", headers=headers, json={
+        "class_name": "Hifz A", "except_student_ids": [excepted_id],
+        "start_date": "2026-11-10", "reason": "Class break"
+    })
+    assert response.status_code == 200, response.text
+    assert response.json()["paused_count"] == 2
+    assert response.json()["except_count"] == 1
+    with main.SessionLocal() as db:
+        paused_ids = {row.student_id for row in db.query(main.TargetPause).all()}
+        assert first.id in paused_ids
+        assert third_id in paused_ids
+        assert excepted_id not in paused_ids
+        assert other_id not in paused_ids
+
+
+def test_class_target_pause_rejects_except_student_from_another_class(client):
+    token = client.post("/auth/login", json={"login_id": "test_teacher", "password": "Test-Teacher-Password-123!"}).json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+    with main.SessionLocal() as db:
+        _student(db)
+        other = main.Student(student_code="TARGET-OTHER-005", name="Other Class Student", class_name="Hifz B", total_pages=604, completed_pages=0, journey_start_date=date(2026, 11, 1))
+        db.add(other)
+        db.commit()
+        other_id = other.id
+    response = client.post("/targets/classes/pause", headers=headers, json={
+        "class_name": "Hifz A", "except_student_ids": [other_id], "reason": "Class break"
+    })
+    assert response.status_code == 422
