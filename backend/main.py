@@ -1889,7 +1889,7 @@ def reverse_discipline_entry(entry_id: int, data: DisciplineReverseInput, user: 
 def get_monthly_character_points(student_id: int, year: int = Query(ge=2000, le=2100), month: int = Query(ge=1, le=12), user: User = Depends(current_user), db: Session = Depends(get_db)):
     check_student_access(student_id, user, db)
     row = db.scalar(select(MonthlyCharacterPoints).where(MonthlyCharacterPoints.student_id == student_id, MonthlyCharacterPoints.year == year, MonthlyCharacterPoints.month == month))
-    return {"student_id": student_id, "year": year, "month": month, "cleanliness_points": row.cleanliness_points if row else 0, "discipline_points": row.discipline_points if row else 0, "worship_points": row.worship_points if row else 0}
+    return {"student_id": student_id, "year": year, "month": month, "cleanliness_points": row.cleanliness_points if row else 0, "discipline_points": row.discipline_points if row else 0, "worship_points": row.worship_points if row else 0, "exists": row is not None}
 
 @app.get("/students/{student_id}/character-points/history")
 def get_character_points_history(student_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
