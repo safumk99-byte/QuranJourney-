@@ -13,7 +13,10 @@ async function loadCharacterAssessment(){
  const [year,month]=assessmentMonth().split('-').map(Number);
  try{
   const results=await Promise.all(students.map(async s=>{const v=await window.QuranJourneyAuth.api('/students/'+encodeURIComponent(s.apiId)+'/character-points?year='+year+'&month='+month);return[String(s.apiId),v]}));
-  characterScores=new Map(results);\n  const current=year===new Date().getFullYear()&&month===new Date().getMonth()+1;\n  if(current){await Promise.all(students.map(async s=>{const key=String(s.apiId),v=characterScores.get(key);if(v?.exists)return;const saved=await window.QuranJourneyAuth.api('/students/'+encodeURIComponent(s.apiId)+'/character-points',{method:'PUT',body:JSON.stringify({year,month,cleanliness_points:10,discipline_points:10,worship_points:0})});characterScores.set(key,{...saved,exists:true})}));}\n  renderCharacterAssessment();
+  characterScores=new Map(results);
+  const current=year===new Date().getFullYear()&&month===new Date().getMonth()+1;
+  if(current){await Promise.all(students.map(async s=>{const key=String(s.apiId),v=characterScores.get(key);if(v?.exists)return;const saved=await window.QuranJourneyAuth.api('/students/'+encodeURIComponent(s.apiId)+'/character-points',{method:'PUT',body:JSON.stringify({year,month,cleanliness_points:10,discipline_points:10,worship_points:0})});characterScores.set(key,{...saved,exists:true})}));}
+  renderCharacterAssessment();
   $('characterAssessmentMessage').textContent='Scores loaded for '+assessmentMonth()+'.';
  }catch(err){root.innerHTML='<tr><td colspan="5">Could not load monthly scores: '+esc(err.message)+'</td></tr>';$('characterAssessmentMessage').textContent='Unable to load assessment scores.'}
 }
