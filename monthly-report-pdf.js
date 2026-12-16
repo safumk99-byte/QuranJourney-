@@ -35,13 +35,13 @@ function bind(){
    const isRanking=body.dataset.reportType==='ranking';
    const orientation=body.dataset.pdfOrientation==='landscape'?'landscape':'portrait';
    const options={
-    margin:9,
+    margin:6,
     filename:(isRanking?'Monthly-Ranking-':'Monthly-Quran-Progress-')+month+'.pdf',
     image:{type:'jpeg',quality:0.96},
-    html2canvas:{scale:2,useCORS:true,allowTaint:false,backgroundColor:'#ffffff',scrollX:0,scrollY:0,windowWidth:794,width:726,onclone:clonedDoc=>{
+    html2canvas:{scale:2,useCORS:true,allowTaint:false,backgroundColor:'#ffffff',scrollX:0,scrollY:0,windowWidth:1123,width:1055,onclone:clonedDoc=>{
      const clonedTarget=clonedDoc.getElementById('pdfContent');
-     if(clonedTarget){clonedTarget.style.width='726px';clonedTarget.style.maxWidth='726px';clonedTarget.style.minWidth='0';clonedTarget.style.boxSizing='border-box';clonedTarget.style.overflow='visible'}
-     clonedDoc.body.style.width='726px';clonedDoc.body.style.minWidth='0';clonedDoc.body.style.margin='0';clonedDoc.body.style.overflow='visible';
+     if(clonedTarget){clonedTarget.style.width='1055px';clonedTarget.style.maxWidth='1055px';clonedTarget.style.minWidth='0';clonedTarget.style.boxSizing='border-box';clonedTarget.style.overflow='visible'}
+     clonedDoc.body.style.width='1055px';clonedDoc.body.style.minWidth='0';clonedDoc.body.style.margin='0';clonedDoc.body.style.overflow='visible';
     }},
     jsPDF:{unit:'mm',format:'a4',orientation,compress:true},
     pagebreak:{mode:['css','legacy'],before:['.student-report.next-student'],avoid:['tr','.student-meta']}
