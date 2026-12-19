@@ -56,7 +56,7 @@ async function loadRecords(){
  $('totals').innerHTML='<div class="stat-card"><strong>'+assigned.toLocaleString('en-IN')+'</strong><span>Assigned</span></div><div class="stat-card"><strong>'+recited.toLocaleString('en-IN')+'</strong><span>Recited</span></div><div class="stat-card"><strong>'+(assigned-recited).toLocaleString('en-IN')+'</strong><span>Remaining</span></div>';
  $('recordRows').innerHTML=records.map(r=>{
   const history=(r.recitation_history||[]).map(x=>esc(x.count)+' on '+esc(x.recited_at)).join('<br>')||'—';
-  return '<tr><td>'+esc(r.record_date)+'</td><td>'+esc(r.student_name)+'</td><td>'+esc(r.category.replace('_',' '))+'</td><td>'+r.assigned_count.toLocaleString('en-IN')+'</td><td>'+r.recited_count.toLocaleString('en-IN')+'</td><td><strong>'+r.remaining_count.toLocaleString('en-IN')+'</strong></td><td>'+history+'</td><td><button class="mini-btn" data-recite="'+r.id+'">Mark recited</button> <button class="mini-btn" data-edit="'+r.id+'">Edit</button> <button class="mini-btn" data-delete="'+r.id+'">Delete</button></td></tr>';
+  return '<tr><td>'+esc(r.record_date)+'</td><td>'+esc(r.student_name)+'</td><td>'+esc(r.category.replace('_',' '))+'</td><td>'+r.assigned_count.toLocaleString('en-IN')+'</td><td>'+r.recited_count.toLocaleString('en-IN')+'</td><td><strong>'+r.remaining_count.toLocaleString('en-IN')+'</strong></td><td>'+(r.category==='class_late'||r.category==='tasbeeh'?(r.arrived?'Arrived':'Not yet arrived'):'—')+'</td><td>'+history+'</td><td><button class="mini-btn" data-recite="'+r.id+'">Mark recited</button> <button class="mini-btn" data-edit="'+r.id+'">Edit</button> <button class="mini-btn" data-delete="'+r.id+'">Delete</button></td></tr>';
  }).join('')||'<tr><td colspan="8">No Swalath records found.</td></tr>';
 }
 async function refresh(){students=await A.api('/students');fillStudents();await loadSettings();await loadRecords()}
@@ -92,8 +92,8 @@ $('saveSettings').addEventListener('click',async()=>{
 });
 $('saveSession').addEventListener('click',async()=>{
  if(!countingStarted||sessionSaved)return;
- const list=[...document.querySelectorAll('#sessionRows tr[data-student]')].filter(tr=>tr.querySelector('.arrived').checked).map(tr=>({student_id:Number(tr.dataset.student),present:true,arrival_time:tr.dataset.arrivalTime}));
- if(!list.length){msg('Tick at least one student before saving the register.',true);return}
+ const list=[...document.querySelectorAll('#sessionRows tr[data-student]')].map(tr=>{const arrived=tr.querySelector('.arrived').checked;return {student_id:Number(tr.dataset.student),present:arrived,arrival_time:arrived?tr.dataset.arrivalTime:timeNow()}});
+ if(!list.length){msg('No students are available in this class.',true);return}
  $('saveSession').disabled=true;
  try{
   await A.api('/swalath/session',{method:'POST',body:JSON.stringify({category:mode,class_name:$('className').value,record_date:$('sessionDate').value,students:list})});
