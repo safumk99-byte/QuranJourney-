@@ -2346,10 +2346,10 @@ def count_swalath_common_counter(data: SwalathCommonCounterInput, user: User = D
     if data.count > 0:
         if data.count > remaining:
             raise HTTPException(status_code=422, detail="The shared Swalath counter cannot go beyond the remaining target.")
-        to_apply = data.count
-        # Allocate each shared count to one student at a time in the same
-        # deterministic name/date/id order shown by the completion list.
+        # Each shared +1 applies one unit to every student who still has a
+        # balance. Batch counts repeat that same per-student operation.
         for item in students:
+            to_apply = min(data.count, item["remaining_count"])
             for record in item["records"]:
                 if to_apply <= 0:
                     break
@@ -2359,18 +2359,18 @@ def count_swalath_common_counter(data: SwalathCommonCounterInput, user: User = D
                     record.recited_count += applied
                     db.add(SwalathRecitation(record_id=record.id, count=applied))
                     to_apply -= applied
-            if to_apply <= 0:
-                break
+        applied_students = sum(min(data.count, item["remaining_count"]) for item in students)
         state.target_count = target
-        state.recited_count = recited + data.count
+        state.recited_count = recited + applied_students
     else:
         undo_count = -data.count
-        if undo_count > recited:
+        # A shared undo restores the same number of units to every student
+        # who received them, without exceeding that student's assigned total.
+        undoable = sum(min(undo_count, item["recited_count"]) for item in students)
+        if undoable == 0:
             raise HTTPException(status_code=422, detail="The shared counter is already at zero; it cannot be reduced further.")
-        to_undo = undo_count
-        # Undo from the last student/record in allocation order, so one undo
-        # reverses one previously allocated shared unit without touching everyone.
-        for item in reversed(students):
+        for item in students:
+            to_undo = min(undo_count, item["recited_count"])
             for record in reversed(item["records"]):
                 if to_undo <= 0:
                     break
@@ -2379,10 +2379,8 @@ def count_swalath_common_counter(data: SwalathCommonCounterInput, user: User = D
                     record.recited_count -= applied
                     db.add(SwalathRecitation(record_id=record.id, count=-applied))
                     to_undo -= applied
-            if to_undo <= 0:
-                break
         state.target_count = target
-        state.recited_count = recited - undo_count
+        state.recited_count = recited - undoable
 
     db.commit()
     return get_swalath_common_counter(user=user, db=db)
