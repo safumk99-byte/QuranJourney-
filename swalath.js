@@ -97,11 +97,11 @@ $('saveSession').addEventListener('click',async()=>{
  $('saveSession').disabled=true;
  try{
   await A.api('/swalath/session',{method:'POST',body:JSON.stringify({category:mode,class_name:$('className').value,record_date:$('sessionDate').value,students:list})});
-  sessionSaved=true;countingStarted=false;savedModes.add(mode);stopTimer();lockSessionControls(true);document.querySelectorAll('#sessionRows .arrived').forEach(c=>c.disabled=true);
+  sessionSaved=true;countingStarted=false;savedModes.add(mode);stopTimer();lockSessionControls(true);document.querySelectorAll('[data-mode]').forEach(b=>b.disabled=false);document.querySelectorAll('#sessionRows .arrived').forEach(c=>c.disabled=true);
   $('countingStatus').textContent='Register saved';await loadRecords();msg('Swalath register saved for '+list.length+' students.');
  }catch(e){$('saveSession').disabled=false;msg(e.message,true)}
 });
-$('rakaat').addEventListener('input',()=>{$('jamaahTotal').textContent=(Math.max(0,Math.min(20,Number($('rakaat').value)||0))*50).toLocaleString('en-IN')});
+$('rakaat').addEventListener('input',()=>{$('jamaahTotal').textContent=(Math.max(0,Math.min(4,Number($('rakaat').value)||0))*50).toLocaleString('en-IN')});
 $('saveJamaah').addEventListener('click',async()=>{
  try{
   const rakaat=Number($('rakaat').value);if(!Number.isInteger(rakaat)||rakaat<1||rakaat>4)throw Error('Enter between 1 and 4 Masbooq rak\'ahs.');
