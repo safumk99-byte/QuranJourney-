@@ -144,6 +144,7 @@ class SwalathRecord(Base):
     arrival_time: Mapped[str | None] = mapped_column(String(5), nullable=True)
     late_minutes: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     arrived: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    jamaah_rakats: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 
@@ -613,6 +614,7 @@ class SwalathRecordInput(BaseModel):
 class SwalathRecordUpdate(BaseModel):
     description: str | None = Field(default=None, max_length=240)
     assigned_count: int | None = Field(default=None, ge=0, le=10000000)
+    jamaah_rakats: int | None = Field(default=None, ge=1, le=4)
 
 
 class SwalathReciteInput(BaseModel):
@@ -1359,9 +1361,11 @@ def startup() -> None:
     # Additive Swalath arrival-status migration for databases created before
     # the register tracked students who were still waiting when it was saved.
     swalath_columns = {c["name"] for c in inspect(engine).get_columns("swalath_records")}
-    if "arrived" not in swalath_columns:
-        with engine.begin() as conn:
+    with engine.begin() as conn:
+        if "arrived" not in swalath_columns:
             conn.execute(sql_text("ALTER TABLE swalath_records ADD COLUMN arrived BOOLEAN NOT NULL DEFAULT TRUE"))
+        if "jamaah_rakats" not in swalath_columns:
+            conn.execute(sql_text("ALTER TABLE swalath_records ADD COLUMN jamaah_rakats INTEGER NULL"))
     # Additive auth-version migration for existing accounts.
     from sqlalchemy import inspect
     if "auth_token_version" not in {c["name"] for c in inspect(engine).get_columns("users")}:
@@ -2162,7 +2166,7 @@ def list_swalath_records(student_id: int | None = Query(default=None, gt=0), cat
              "category": r.category, "record_date": r.record_date.isoformat(), "description": r.description,
              "assigned_count": r.assigned_count, "recited_count": r.recited_count,
              "remaining_count": max(0, r.assigned_count-r.recited_count), "arrival_time": r.arrival_time,
-             "late_minutes": r.late_minutes, "arrived": r.arrived,
+             "late_minutes": r.late_minutes, "arrived": r.arrived, "jamaah_rakats": r.jamaah_rakats,
              "recitation_history": history_by_record.get(r.id, [])} for r in rows]
 
 
@@ -2170,12 +2174,13 @@ def list_swalath_records(student_id: int | None = Query(default=None, gt=0), cat
 def create_swalath_record(data: SwalathRecordInput, user: User = Depends(require_teacher), db: Session = Depends(get_db)):
     check_student_access(data.student_id, user, db)
     row = SwalathRecord(**data.model_dump(exclude={"jamaah_rakats"}))
+    row.jamaah_rakats = data.jamaah_rakats
     db.add(row)
     db.commit()
     db.refresh(row)
     return {"id": row.id, "student_id": row.student_id, "category": row.category, "record_date": row.record_date.isoformat(),
             "description": row.description, "assigned_count": row.assigned_count, "recited_count": row.recited_count,
-            "remaining_count": row.assigned_count-row.recited_count}
+            "remaining_count": row.assigned_count-row.recited_count, "jamaah_rakats": row.jamaah_rakats}
 
 
 @app.patch("/swalath/records/{record_id}")
@@ -2185,8 +2190,18 @@ def update_swalath_record(record_id: int, data: SwalathRecordUpdate, user: User 
         raise HTTPException(status_code=404, detail="Swalath record not found")
     check_student_access(row.student_id, user, db)
     changes = data.model_dump(exclude_unset=True)
+    if row.category == "jamaah":
+        new_rakats = changes.get("jamaah_rakats", row.jamaah_rakats)
+        if new_rakats is None:
+            raise HTTPException(status_code=422, detail="Jama'ah record needs a valid Masbooq rak'ah count before editing.")
+        if "assigned_count" in changes and changes["assigned_count"] != new_rakats * 50:
+            raise HTTPException(status_code=422, detail="Jama'ah count must equal 50 Swalath per Masbooq rak'ah.")
+        row.jamaah_rakats = new_rakats
+        row.assigned_count = new_rakats * 50
+    elif "jamaah_rakats" in changes:
+        raise HTTPException(status_code=422, detail="Masbooq rak'ahs can only be changed on Jama'ah records.")
     for key, value in changes.items():
-        if value is not None:
+        if key != "jamaah_rakats" and value is not None:
             setattr(row, key, value)
     if row.recited_count > row.assigned_count:
         raise HTTPException(status_code=422, detail="Recited count cannot exceed assigned count")
