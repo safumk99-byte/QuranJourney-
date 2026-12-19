@@ -146,6 +146,14 @@ class SwalathRecord(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 
+class SwalathRecitation(Base):
+    __tablename__ = "swalath_recitations"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    record_id: Mapped[int] = mapped_column(ForeignKey("swalath_records.id", ondelete="CASCADE"), index=True)
+    count: Mapped[int] = mapped_column(Integer, nullable=False)
+    recited_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), index=True)
+
+
 class ParentStudent(Base):
     __tablename__ = "parent_students"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -562,6 +570,14 @@ class SwalathSessionInput(BaseModel):
     record_date: date
     students: list[SwalathSessionStudent] = Field(default_factory=list, max_length=500)
 
+    @field_validator("class_name")
+    @classmethod
+    def clean_swalath_session_class(cls, value):
+        value = value.strip()
+        if not value:
+            raise ValueError("Class is required")
+        return value
+
     @field_validator("category")
     @classmethod
     def valid_swalath_session_category(cls, value):
@@ -579,11 +595,17 @@ class SwalathRecordInput(BaseModel):
     recited_count: int = Field(default=0, ge=0, le=10000000)
     arrival_time: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
     late_minutes: int = Field(default=0, ge=0, le=1440)
+    jamaah_rakats: int | None = Field(default=None, ge=1, le=20)
 
     @model_validator(mode="after")
-    def recited_not_above_assigned(self):
+    def validate_swalath_record(self):
         if self.recited_count > self.assigned_count:
             raise ValueError("Recited count cannot exceed assigned count")
+        if self.category == "jamaah":
+            if self.jamaah_rakats is None or self.assigned_count != self.jamaah_rakats * 50:
+                raise ValueError("Jama'ah count must equal 50 Swalath per Masbooq rak'ah")
+        elif self.jamaah_rakats is not None:
+            raise ValueError("Masbooq rak'ahs are only valid for Jama'ah records")
         return self
 
 
@@ -2102,6 +2124,8 @@ def save_swalath_session(data: SwalathSessionInput, user: User = Depends(require
             SwalathRecord.student_id == student.id, SwalathRecord.category == data.category,
             SwalathRecord.record_date == data.record_date
         ))
+        if existing is not None and existing.recited_count > assigned:
+            raise HTTPException(status_code=409, detail="New assigned count is below the amount already recited; correct the record first.")
         if existing is None:
             existing = SwalathRecord(student_id=student.id, category=data.category, record_date=data.record_date)
             db.add(existing)
@@ -2109,7 +2133,6 @@ def save_swalath_session(data: SwalathSessionInput, user: User = Depends(require
         existing.arrival_time = arrival
         existing.late_minutes = late
         existing.assigned_count = assigned
-        existing.recited_count = min(existing.recited_count or 0, assigned)
         saved += 1
     db.commit()
     return {"saved_students": saved, "category": data.category, "date": data.record_date.isoformat()}
@@ -2125,17 +2148,22 @@ def list_swalath_records(student_id: int | None = Query(default=None, gt=0), cat
             raise HTTPException(status_code=422, detail="Invalid Swalath category")
         query = query.where(SwalathRecord.category == category)
     rows = db.scalars(query.order_by(SwalathRecord.record_date.desc(), SwalathRecord.id.desc())).all()
+    record_ids = [r.id for r in rows]
+    recitations = db.scalars(select(SwalathRecitation).where(SwalathRecitation.record_id.in_(record_ids)).order_by(SwalathRecitation.recited_at, SwalathRecitation.id)).all() if record_ids else []
+    history_by_record = {}
+    for entry in recitations:
+        history_by_record.setdefault(entry.record_id, []).append({"count": entry.count, "recited_at": entry.recited_at.isoformat()})
     return [{"id": r.id, "student_id": r.student_id, "student_name": db.get(Student, r.student_id).name,
              "category": r.category, "record_date": r.record_date.isoformat(), "description": r.description,
              "assigned_count": r.assigned_count, "recited_count": r.recited_count,
              "remaining_count": max(0, r.assigned_count-r.recited_count), "arrival_time": r.arrival_time,
-             "late_minutes": r.late_minutes} for r in rows]
+             "late_minutes": r.late_minutes, "recitation_history": history_by_record.get(r.id, [])} for r in rows]
 
 
 @app.post("/swalath/records", status_code=201)
 def create_swalath_record(data: SwalathRecordInput, user: User = Depends(require_teacher), db: Session = Depends(get_db)):
     check_student_access(data.student_id, user, db)
-    row = SwalathRecord(**data.model_dump())
+    row = SwalathRecord(**data.model_dump(exclude={"jamaah_rakats"}))
     db.add(row)
     db.commit()
     db.refresh(row)
@@ -2170,6 +2198,7 @@ def recite_swalath(record_id: int, data: SwalathReciteInput, user: User = Depend
     if row.recited_count + data.count > row.assigned_count:
         raise HTTPException(status_code=422, detail="Recited count cannot exceed assigned count")
     row.recited_count += data.count
+    db.add(SwalathRecitation(record_id=row.id, count=data.count))
     db.commit()
     return {"id": row.id, "assigned_count": row.assigned_count, "recited_count": row.recited_count,
             "remaining_count": row.assigned_count-row.recited_count}
@@ -2181,6 +2210,7 @@ def delete_swalath_record(record_id: int, user: User = Depends(require_teacher),
     if row is None:
         raise HTTPException(status_code=404, detail="Swalath record not found")
     check_student_access(row.student_id, user, db)
+    db.execute(sql_text("DELETE FROM swalath_recitations WHERE record_id = :record_id"), {"record_id": record_id})
     db.delete(row)
     db.commit()
     return {"deleted": True, "id": record_id}
