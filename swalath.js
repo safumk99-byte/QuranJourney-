@@ -66,7 +66,32 @@ async function loadRecords(){
   return '<tr><td data-label="Date">'+esc(r.record_date)+'</td><td data-label="Student">'+esc(r.student_name)+'</td><td data-label="Type">'+esc(categoryLabel)+'</td><td data-label="Assigned">'+r.assigned_count.toLocaleString('en-IN')+'</td><td data-label="Recited">'+r.recited_count.toLocaleString('en-IN')+'</td><td data-label="Remaining"><strong>'+r.remaining_count.toLocaleString('en-IN')+'</strong></td><td data-label="Arrival">'+(r.category==='class_late'||r.category==='tasbeeh'?(r.absent?'Absent':(r.arrived?'Present':'Not yet arrived')):'—')+'</td><td data-label="Recitation history">'+history+'</td><td data-label="Actions"><button class="mini-btn" data-recite="'+r.id+'">Mark recited</button> <button class="mini-btn" data-edit="'+r.id+'">Edit</button> <button class="mini-btn" data-delete="'+r.id+'">Delete</button></td></tr>';
  }).join('')||'<tr><td colspan="9">No Swalath records found.</td></tr>';
 }
-async function refresh(){students=await A.api('/students');fillStudents();await loadSettings();await loadRecords()}
+
+async function loadCommonCounter(){
+ let data;
+ try{data=await A.api('/swalath/common-counter')}catch(e){$('commonRemaining').textContent='—';$('commonCounterStatus').textContent='Shared counter is temporarily unavailable.';$('commonStudentStatus').innerHTML='<p class="swalath-common-empty">Counter data could not be loaded.</p>';$('commonCountOne').disabled=true;$('commonCountTen').disabled=true;return;}
+ const target=Number(data.target_count)||0,recited=Number(data.recited_count)||0,remaining=Number(data.remaining_count)||0;
+ $('commonRemaining').textContent=remaining.toLocaleString('en-IN');
+ $('commonRecited').textContent=recited.toLocaleString('en-IN');
+ $('commonTarget').textContent=target.toLocaleString('en-IN');
+ $('commonProgressBar').style.width=(target?Math.min(100,recited/target*100):0)+'%';
+ const done=data.students.filter(s=>s.completed),pending=data.students.filter(s=>!s.completed);
+ $('commonStudentStatus').innerHTML=data.students.length?(
+  (done.length?'<div class="swalath-completed-banner">Completed ('+done.length+')</div>':'')+
+  done.map(s=>'<div class="swalath-student-complete"><strong>'+esc(s.student_name)+'</strong><span>Completed ✓</span></div>').join('')+
+  (pending.length?'<div class="swalath-pending-banner">Remaining ('+pending.length+')</div>':'')+
+  pending.map(s=>'<div class="swalath-student-pending"><strong>'+esc(s.student_name)+'</strong><span>'+s.remaining_count.toLocaleString('en-IN')+' remaining</span></div>').join('')
+ ): '<p class="swalath-common-empty">No Swalath records yet.</p>';
+ const disabled=remaining===0||!data.students.length;
+ $('commonCountOne').disabled=disabled;$('commonCountTen').disabled=disabled||remaining<10;
+ $('commonCounterStatus').textContent=remaining===0?(target?'All students have completed their Swalath.':'No Swalath is currently assigned.'):'Each count is credited to every student who still has Swalath remaining.';
+}
+async function incrementCommonCounter(count){
+ $('commonCountOne').disabled=true;$('commonCountTen').disabled=true;
+ try{await A.api('/swalath/common-counter/count',{method:'POST',body:JSON.stringify({count})});await Promise.all([loadCommonCounter(),loadRecords()]);}
+ catch(e){msg(e.message,true);await loadCommonCounter().catch(()=>{})}
+}
+async function refresh(){students=await A.api('/students');fillStudents();await loadSettings();await Promise.all([loadRecords(),loadCommonCounter()])}
 $('className').addEventListener('change',async()=>{if(countingStarted||sessionSaved)return;savedTimes=null;savedModes.clear();renderSession();await loadSettings();$('registerClassLabel').textContent=$('className').value||'—'});
 const updateSettingsValidity=()=>{$('startCounting').disabled=!settingsMatchSaved()||!students.some(s=>s.class_name===$('className').value)};
 $('lateTime').addEventListener('input',updateSettingsValidity);
@@ -117,7 +142,7 @@ $('saveSession').addEventListener('click',async()=>{
  try{
   await A.api('/swalath/session',{method:'POST',body:JSON.stringify({category:mode,class_name:$('className').value,record_date:$('sessionDate').value,students:list})});
   sessionSaved=true;countingStarted=false;savedModes.add(mode);stopTimer();lockSessionControls(true);$('sessionDate').disabled=false;document.querySelectorAll('[data-mode]').forEach(b=>b.disabled=false);document.querySelectorAll('#sessionRows .attendance-status').forEach(c=>c.disabled=true);
-  $('countingStatus').textContent='Register saved';$('countingHelp').textContent='This register has been saved. View the student records below.';$('timedSession').classList.remove('is-counting');$('timedSession').classList.add('is-saved');await loadRecords();msg('Swalath register saved for '+list.length+' students.');
+  $('countingStatus').textContent='Register saved';$('countingHelp').textContent='This register has been saved. View the student records below.';$('timedSession').classList.remove('is-counting');$('timedSession').classList.add('is-saved');await Promise.all([loadRecords(),loadCommonCounter()]);msg('Swalath register saved for '+list.length+' students.');
  }catch(e){
   try{
    const prior=await A.api('/swalath/records?category='+encodeURIComponent(mode));
@@ -145,9 +170,11 @@ $('addManual').addEventListener('click',async()=>{
  try{
   const count=Number($('manualCount').value);if(!Number.isInteger(count)||count<0)throw Error('Enter a valid count.');
   await A.api('/swalath/records',{method:'POST',body:JSON.stringify({student_id:Number($('manualStudent').value),category:'manual',record_date:$('sessionDate').value,description:$('manualDescription').value,assigned_count:count,recited_count:0})});
-  await loadRecords();msg('Swalath record added.');
+  await Promise.all([loadRecords(),loadCommonCounter()]);msg('Swalath record added.');
  }catch(e){msg(e.message,true)}
 });
+$('commonCountOne').addEventListener('click',()=>incrementCommonCounter(1));
+$('commonCountTen').addEventListener('click',()=>incrementCommonCounter(10));
 $('recordRows').addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
  const r=records.find(x=>String(x.id)===String(b.dataset.recite||b.dataset.edit||b.dataset.delete));if(!r)return;
@@ -155,7 +182,7 @@ $('recordRows').addEventListener('click',async e=>{
   if(b.dataset.recite){const raw=prompt('How many Swalath were recited?',String(r.remaining_count));if(raw===null)return;const count=Number(raw);if(!Number.isInteger(count)||count<1)throw Error('Enter a positive whole number.');await A.api('/swalath/records/'+r.id+'/recite',{method:'POST',body:JSON.stringify({count})})}
   else if(b.dataset.edit){const description=prompt('Description:',r.description||'');if(description===null)return;let changes={description};if(r.category==='jamaah'){const initial=r.jamaah_rakats||(r.assigned_count%50===0?r.assigned_count/50:'');const rakats=Number(prompt('Masbooq rak\'ahs (1–4):',String(initial)));if(!Number.isInteger(rakats)||rakats<1||rakats>4)throw Error('Enter between 1 and 4 Masbooq rak\'ahs.');if(rakats*50<r.recited_count)throw Error('New assigned count cannot be less than the recited count.');changes.jamaah_rakats=rakats}else{const assigned=Number(prompt('Assigned Swalath count:',String(r.assigned_count)));if(!Number.isInteger(assigned)||assigned<r.recited_count)throw Error('Assigned count cannot be less than the recited count.');changes.assigned_count=assigned}await A.api('/swalath/records/'+r.id,{method:'PATCH',body:JSON.stringify(changes)})}
   else if(b.dataset.delete){if(!confirm('Delete this Swalath record and its recitation history?'))return;await A.api('/swalath/records/'+r.id,{method:'DELETE'})}
-  await loadRecords();msg('Swalath record updated.');
+  await Promise.all([loadRecords(),loadCommonCounter()]);msg('Swalath record updated.');
  }catch(err){msg(err.message,true)}
 });
 $('sessionDate').addEventListener('change',()=>{if(countingStarted)return;savedModes.clear();sessionSaved=false;renderSession()});

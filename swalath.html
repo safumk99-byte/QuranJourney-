@@ -92,6 +92,28 @@
     </div>
   </section>
 
+  <section class="panel swalath-panel swalath-common-counter" id="commonCounter" aria-labelledby="commonCounterTitle">
+    <div class="swalath-section-heading">
+      <div class="swalath-heading-icon">◉</div>
+      <div><div class="eyebrow green">SHARED RECITATION</div><h2 id="commonCounterTitle">Digital Swalath Counter</h2><p>One shared count. Each student's remaining amount is reduced together.</p></div>
+    </div>
+    <div class="swalath-common-display">
+      <div class="swalath-common-number" id="commonRemaining" aria-live="polite">—</div>
+      <div class="swalath-common-caption">SWALATH REMAINING</div>
+      <div class="swalath-common-progress"><span id="commonProgressBar"></span></div>
+      <div class="swalath-common-meta"><span>Recited <strong id="commonRecited">0</strong></span><span>Target <strong id="commonTarget">0</strong></span></div>
+      <div class="swalath-common-actions">
+        <button class="btn primary" id="commonCountOne" type="button">+1 Count</button>
+        <button class="btn secondary" id="commonCountTen" type="button">+10 Count</button>
+      </div>
+      <p class="swalath-common-note" id="commonCounterStatus" role="status" aria-live="polite">Loading shared counter…</p>
+    </div>
+    <div class="swalath-completion-list">
+      <h3>Student completion</h3>
+      <div id="commonStudentStatus"><p class="swalath-common-empty">No Swalath records yet.</p></div>
+    </div>
+  </section>
+
   <section class="panel swalath-panel" aria-labelledby="recordsTitle">
     <div class="swalath-section-heading">
       <div class="swalath-heading-icon">▤</div>
@@ -121,7 +143,7 @@
   </section>
   <footer>Quran Journey <span>•</span> Swalath</footer>
 </main>
-<script src="./swalath.js?v=swalath-layout-2"></script>
+<script src="./swalath.js?v=common-counter-20261219"></script>
 <script src="./nav.js"></script>
 <script src="./theme.js?v=dark-mode-20261027"></script>
 </body>

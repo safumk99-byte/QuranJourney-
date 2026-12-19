@@ -197,3 +197,37 @@ def test_swalath_absent_students_are_excluded_from_class_late_and_tasbeeh(client
         assert by_id[absent["id"]]["late_minutes"] == 0
         assert by_id[absent["id"]]["arrived"] is False
         assert by_id[absent["id"]]["absent"] is True
+
+
+def test_swalath_common_counter_counts_for_all_students_and_shows_completion(client):
+    headers = login(client)
+    one = create_student(client, headers, "SWL-020", "A One")
+    two = create_student(client, headers, "SWL-021", "B Two")
+    three = create_student(client, headers, "SWL-022", "C Three")
+    for student, amount in ((one, 5), (two, 3), (three, 8)):
+        created = client.post("/swalath/records", headers=headers, json={
+            "student_id": student["id"], "category": "manual", "record_date": "2026-12-19",
+            "description": "Counter test", "assigned_count": amount, "recited_count": 0,
+        })
+        assert created.status_code == 201, created.text
+
+    initial = client.get("/swalath/common-counter", headers=headers)
+    assert initial.status_code == 200
+    assert initial.json()["target_count"] == 8
+    assert initial.json()["remaining_count"] == 8
+
+    first = client.post("/swalath/common-counter/count", headers=headers, json={"count": 3})
+    assert first.status_code == 200, first.text
+    by_name = {s["student_name"]: s for s in first.json()["students"]}
+    assert by_name["B Two"]["completed"] is True
+    assert by_name["A One"]["remaining_count"] == 2
+    assert by_name["C Three"]["remaining_count"] == 5
+    assert first.json()["remaining_count"] == 5
+
+    second = client.post("/swalath/common-counter/count", headers=headers, json={"count": 5})
+    assert second.status_code == 200, second.text
+    assert second.json()["remaining_count"] == 0
+    assert all(s["completed"] for s in second.json()["students"])
+
+    too_many = client.post("/swalath/common-counter/count", headers=headers, json={"count": 1})
+    assert too_many.status_code == 422
