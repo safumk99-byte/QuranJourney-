@@ -1223,3 +1223,23 @@ img{max-width:100%}
 :root[data-theme="dark"] .swalath-summary-card strong,:root[data-theme="dark"] .swalath-jamaah-total strong{color:#a7e3bd}
 :root[data-theme="dark"] .swalath-manual-entry summary{color:#a7e3bd}
 :root[data-theme="dark"] .swalath-page .swalath-records-table .mini-btn{background:#24372c;border-color:#40594a;color:#d1e6d8}
+
+
+.swalath-timed-session.is-counting .swalath-status-dot{background:#17a36b;box-shadow:0 0 0 4px rgba(23,163,107,.13)}
+.swalath-timed-session.is-saved .swalath-status-dot{background:#2478c5}
+.swalath-timed-session.is-saved .swalath-counter-bar{background:#f0f6fb;border-color:#d9e6f1}
+@media(max-width:600px){
+ .swalath-page .swalath-session-table{min-width:0;border-collapse:separate;border-spacing:0 9px;background:transparent}
+ .swalath-page .swalath-session-table thead{display:none}
+ .swalath-page .swalath-session-table tbody tr{display:grid;grid-template-columns:1fr 1fr;gap:0 10px;margin:0 8px 9px;padding:9px 11px;border:1px solid #e1eae3;border-radius:12px;background:#fff!important}
+ .swalath-page .swalath-session-table tbody td{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 1px;border:0;background:transparent;font-size:11px}
+ .swalath-page .swalath-session-table tbody td:first-child{grid-column:1/-1;display:block;padding-bottom:9px;border-bottom:1px solid #edf1ed}
+ .swalath-page .swalath-session-table tbody td:not(:first-child)::before{content:attr(data-label);color:#78877f;font-size:10px;font-weight:600}
+ .swalath-page .swalath-session-table tbody td:nth-child(2){justify-content:space-between}
+ .swalath-page .swalath-session-table tbody td:nth-child(3),.swalath-page .swalath-session-table tbody td:nth-child(4){font-variant-numeric:tabular-nums}
+ .swalath-page .swalath-session-table tbody tr>td:only-child{grid-column:1/-1}
+ :root[data-theme="dark"] .swalath-page .swalath-session-table tbody tr{background:#1a2921!important;border-color:#3a5143}
+ :root[data-theme="dark"] .swalath-page .swalath-session-table tbody td:first-child{border-color:#304238}
+ :root[data-theme="dark"] .swalath-page .swalath-session-table tbody td:not(:first-child)::before{color:#a7b9ad}
+ :root[data-theme="dark"] .swalath-timed-session.is-saved .swalath-counter-bar{background:#1d2b38;border-color:#3b5368}
+}
