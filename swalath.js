@@ -82,8 +82,8 @@ async function loadCommonCounter(){
   (pending.length?'<div class="swalath-pending-banner">Remaining ('+pending.length+')</div>':'')+
   pending.map(s=>'<div class="swalath-student-pending"><strong>'+esc(s.student_name)+'</strong><span>'+s.remaining_count.toLocaleString('en-IN')+' remaining</span></div>').join('')
  ): '<p class="swalath-common-empty">No Swalath records yet.</p>';
- const disabled=remaining===0||!data.students.length;
- $('commonCountOne').disabled=disabled;$('commonCountMinus').disabled=disabled||recited===0;
+ const noStudents=!data.students.length;
+ $('commonCountOne').disabled=remaining===0||noStudents;$('commonCountMinus').disabled=recited===0||noStudents;
  $('commonCounterStatus').textContent=remaining===0?(target?'All students have completed their Swalath.':'No Swalath is currently assigned.'):'Each count is credited to every student who still has Swalath remaining.';
 }
 async function incrementCommonCounter(count){
