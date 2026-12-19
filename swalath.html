@@ -49,7 +49,7 @@
       </label>
       <label class="swalath-field">Tasbeeh start time
         <input id="tasbeehTime" type="time" value="06:15">
-        <small>Used separately for the Tasbeeh register.</small>
+        <small>Used separately for the Class Tasbeeh register.</small>
       </label>
     </div>
     <div class="swalath-action-row"><button class="btn primary" id="saveSettings" type="button">Save session times</button><span class="swalath-inline-note" id="settingsHint">Save the times to enable counting.</span></div>
@@ -67,7 +67,7 @@
       <button class="swalath-tab" data-mode="jamaah" type="button"><span>03</span>Jama'ah</button>
     </div>
     <div id="timedSession" class="swalath-timed-session">
-      <div class="swalath-register-explainer"><strong id="sessionHeading">Class Late</strong><p>Every full minute after the saved start time adds <b>10 Swalath</b>. Tick a student when they arrive to freeze their count.</p></div>
+      <div class="swalath-register-explainer"><strong id="sessionHeading">Class Late</strong><p>Every full minute after the saved start time adds <b>10 Swalath</b>. Tick a student when they arrive to freeze their count. <span class="swalath-example">Example: 06:15 start → 06:17 = 20 Swalath; 06:20 = 50 Swalath.</span></p></div>
       <div class="swalath-counter-bar">
         <div><span class="swalath-status-dot"></span><strong id="countingStatus" aria-live="polite">Not started</strong><small id="countingHelp">The live counter has not started yet.</small></div>
         <button class="btn primary" id="startCounting" type="button">Start counting</button>
