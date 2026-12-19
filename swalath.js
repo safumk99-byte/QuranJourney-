@@ -126,6 +126,7 @@ $('recordRows').addEventListener('click',async e=>{
   await loadRecords();msg('Swalath record updated.');
  }catch(err){msg(err.message,true)}
 });
+$('sessionDate').addEventListener('change',()=>{if(countingStarted)return;savedModes.clear();if(sessionSaved){sessionSaved=false;renderSession()}});
 $('filterStudent').addEventListener('change',loadRecords);$('filterCategory').addEventListener('change',loadRecords);
 $('sessionDate').value=today();setMode('class_late');refresh().catch(e=>msg('Could not load Swalath: '+e.message,true));
 })();
