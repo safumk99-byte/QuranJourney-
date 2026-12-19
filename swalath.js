@@ -84,7 +84,7 @@ async function loadCommonCounter(){
  ): '<p class="swalath-common-empty">No Swalath records yet.</p>';
  const noStudents=!data.students.length;
  $('commonCountOne').disabled=remaining===0||noStudents;$('commonCountMinus').disabled=recited===0||noStudents;
- $('commonCounterStatus').textContent=remaining===0?(target?'All students have completed their Swalath.':'No Swalath is currently assigned.'):'Each count reduces the shared total by one and is applied to one student at a time.';
+ $('commonCounterStatus').textContent=remaining===0?(target?'All students have completed their Swalath.':'No Swalath is currently assigned.'):'Each count reduces every student's remaining balance by one; completed students are skipped.';
 }
 async function incrementCommonCounter(count){
  $('commonCountOne').disabled=true;$('commonCountMinus').disabled=true;
