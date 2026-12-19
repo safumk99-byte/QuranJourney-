@@ -2344,8 +2344,9 @@ def count_swalath_common_counter(data: SwalathCommonCounterInput, user: User = D
         state.recited_count = recited
 
     if data.count > 0:
-        if data.count > remaining:
-            raise HTTPException(status_code=422, detail="The shared Swalath counter cannot go beyond the remaining target.")
+        max_student_balance = max((item["remaining_count"] for item in students), default=0)
+        if data.count > max_student_balance:
+            raise HTTPException(status_code=422, detail="The shared count cannot exceed any student's remaining balance.")
         # Each shared +1 applies one unit to every student who still has a
         # balance. Batch counts repeat that same per-student operation.
         for item in students:
