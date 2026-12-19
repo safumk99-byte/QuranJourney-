@@ -48,6 +48,7 @@ function setMode(m){
  mode=m;$('sessionHeading').textContent=m==='class_late'?'Class Late':m==='tasbeeh'?'Tasbeeh':"Jama'ah";
  $('timedSession').hidden=m==='jamaah';$('jamaahSession').hidden=m!=='jamaah';
  document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('primary',b.dataset.mode===m));
+ $('startCounting').disabled=savedModes.has(m)||!settingsMatchSaved()||!students.some(s=>s.class_name===$('className').value);
  updateRows();
 }
 async function loadRecords(){
@@ -135,7 +136,7 @@ $('recordRows').addEventListener('click',async e=>{
   await loadRecords();msg('Swalath record updated.');
  }catch(err){msg(err.message,true)}
 });
-$('sessionDate').addEventListener('change',()=>{if(countingStarted)return;savedModes.clear();if(sessionSaved){sessionSaved=false;renderSession()}});
+$('sessionDate').addEventListener('change',()=>{if(countingStarted)return;savedModes.clear();sessionSaved=false;renderSession()});
 $('filterStudent').addEventListener('change',loadRecords);$('filterCategory').addEventListener('change',loadRecords);
 $('sessionDate').value=today();setMode('class_late');refresh().catch(e=>msg('Could not load Swalath: '+e.message,true));
 })();
