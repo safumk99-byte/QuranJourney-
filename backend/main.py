@@ -592,7 +592,7 @@ class SwalathRecordInput(BaseModel):
     record_date: date
     description: str = Field(default="", max_length=240)
     assigned_count: int = Field(ge=0, le=10000000)
-    recited_count: int = Field(default=0, ge=0, le=10000000)
+    recited_count: int = Field(default=0, ge=0, le=0)
     arrival_time: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
     late_minutes: int = Field(default=0, ge=0, le=1440)
     jamaah_rakats: int | None = Field(default=None, ge=1, le=20)
@@ -612,7 +612,6 @@ class SwalathRecordInput(BaseModel):
 class SwalathRecordUpdate(BaseModel):
     description: str | None = Field(default=None, max_length=240)
     assigned_count: int | None = Field(default=None, ge=0, le=10000000)
-    recited_count: int | None = Field(default=None, ge=0, le=10000000)
 
 
 class SwalathReciteInput(BaseModel):
