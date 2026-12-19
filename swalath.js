@@ -142,7 +142,7 @@ $('saveSession').addEventListener('click',async()=>{
  try{
   await A.api('/swalath/session',{method:'POST',body:JSON.stringify({category:mode,class_name:$('className').value,record_date:$('sessionDate').value,students:list})});
   sessionSaved=true;countingStarted=false;savedModes.add(mode);stopTimer();lockSessionControls(true);$('sessionDate').disabled=false;document.querySelectorAll('[data-mode]').forEach(b=>b.disabled=false);document.querySelectorAll('#sessionRows .attendance-status').forEach(c=>c.disabled=true);
-  $('countingStatus').textContent='Register saved';$('countingHelp').textContent='This register has been saved. View the student records below.';$('timedSession').classList.remove('is-counting');$('timedSession').classList.add('is-saved');await loadRecords();msg('Swalath register saved for '+list.length+' students.');
+  $('countingStatus').textContent='Register saved';$('countingHelp').textContent='This register has been saved. View the student records below.';$('timedSession').classList.remove('is-counting');$('timedSession').classList.add('is-saved');await Promise.all([loadRecords(),loadCommonCounter()]);msg('Swalath register saved for '+list.length+' students.');
  }catch(e){
   try{
    const prior=await A.api('/swalath/records?category='+encodeURIComponent(mode));
