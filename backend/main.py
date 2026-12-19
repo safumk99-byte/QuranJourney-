@@ -538,8 +538,8 @@ class DisciplineReverseInput(BaseModel):
 
 class SwalathSettingInput(BaseModel):
     class_name: str = Field(min_length=1, max_length=100)
-    class_late_time: str = Field(pattern=r"^([01]\\d|2[0-3]):[0-5]\\d$")
-    tasbeeh_time: str = Field(pattern=r"^([01]\\d|2[0-3]):[0-5]\\d$")
+    class_late_time: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    tasbeeh_time: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
 
     @field_validator("class_name")
     @classmethod
@@ -553,7 +553,7 @@ class SwalathSettingInput(BaseModel):
 class SwalathSessionStudent(BaseModel):
     student_id: int = Field(gt=0)
     present: bool = True
-    arrival_time: str | None = Field(default=None, pattern=r"^([01]\\d|2[0-3]):[0-5]\\d$")
+    arrival_time: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
 
 
 class SwalathSessionInput(BaseModel):
@@ -577,7 +577,7 @@ class SwalathRecordInput(BaseModel):
     description: str = Field(default="", max_length=240)
     assigned_count: int = Field(ge=0, le=10000000)
     recited_count: int = Field(default=0, ge=0, le=10000000)
-    arrival_time: str | None = Field(default=None, pattern=r"^([01]\\d|2[0-3]):[0-5]\\d$")
+    arrival_time: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
     late_minutes: int = Field(default=0, ge=0, le=1440)
 
     @model_validator(mode="after")
