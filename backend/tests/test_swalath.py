@@ -37,7 +37,10 @@ def test_swalath_class_late_and_tasbeeh_calculate_each_late_minute(client):
 
     tasbeeh = client.post("/swalath/session", headers=headers, json={
         "category": "tasbeeh", "class_name": "Morning Class", "record_date": "2026-12-19",
-        "students": [{"student_id": one["id"], "present": True, "arrival_time": "06:32"}],
+        "students": [
+            {"student_id": one["id"], "present": True, "arrival_time": "06:32"},
+            {"student_id": two["id"], "present": False, "arrival_time": "06:32"},
+        ],
     })
     assert tasbeeh.status_code == 200, tasbeeh.text
     rows = client.get("/swalath/records?category=tasbeeh", headers=headers).json()
