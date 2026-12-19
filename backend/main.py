@@ -2121,9 +2121,15 @@ def save_swalath_session(data: SwalathSessionInput, user: User = Depends(require
     ids = [item.student_id for item in data.students]
     if len(ids) != len(set(ids)):
         raise HTTPException(status_code=422, detail="Duplicate students are not allowed")
-    students = db.scalars(select(Student).where(Student.id.in_(ids), Student.is_active.is_(True), Student.class_name == data.class_name)).all() if ids else []
-    if len(students) != len(ids):
-        raise HTTPException(status_code=422, detail="All students must belong to the selected class")
+    students = db.scalars(select(Student).where(
+        Student.is_active.is_(True), Student.class_name == data.class_name
+    ).order_by(Student.id)).all()
+    class_student_ids = {student.id for student in students}
+    if set(ids) != class_student_ids:
+        raise HTTPException(
+            status_code=422,
+            detail="The register must include every active student in the selected class."
+        )
     by_id = {item.student_id: item for item in data.students}
     # A daily timed register is immutable after its first successful save.
     # This also makes retries after a lost network response safe: they cannot
