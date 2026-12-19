@@ -1,6 +1,6 @@
 (()=>{'use strict';
 const $=id=>document.getElementById(id),A=window.QuranJourneyAuth;
-let students=[],records=[],mode='class_late',countingStarted=false,sessionSaved=false,countingTimer=null,savedTimes=null;
+let students=[],records=[],mode='class_late',countingStarted=false,sessionSaved=false,countingTimer=null,savedTimes=null,savedModes=new Set();
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const msg=(t,bad=false)=>{const e=$('message');e.textContent=t;e.style.display='block';e.style.color=bad?'#b42318':'inherit';window.scrollTo({top:0,behavior:'smooth'})};
@@ -35,14 +35,16 @@ function updateRows(){
 }
 async function loadSettings(){
  const rows=await A.api('/swalath/settings'),r=rows.find(x=>x.class_name===$('className').value);
- savedTimes={class_late_time:r?.class_late_time||'06:15',tasbeeh_time:r?.tasbeeh_time||'06:15'};
- $('lateTime').value=savedTimes.class_late_time;$('tasbeehTime').value=savedTimes.tasbeeh_time;
- $('startCounting').disabled=!students.some(s=>s.class_name===$('className').value);
+ savedTimes=r?{class_late_time:r.class_late_time,tasbeeh_time:r.tasbeeh_time}:null;
+ $('lateTime').value=r?.class_late_time||'06:15';$('tasbeehTime').value=r?.tasbeeh_time||'06:15';
+ $('startCounting').disabled=!r||!students.some(s=>s.class_name===$('className').value);
  updateRows();
 }
 function settingsMatchSaved(){return savedTimes&&$('lateTime').value===savedTimes.class_late_time&&$('tasbeehTime').value===savedTimes.tasbeeh_time}
 function setMode(m){
- if(countingStarted||sessionSaved){msg('Save or finish the current register before switching sections.',true);return}
+ if(countingStarted){msg('Save the current register before switching sections.',true);return}
+ if(savedModes.has(m)){msg('This register has already been saved for the selected date.',true);return}
+ if(sessionSaved){sessionSaved=false;renderSession()}
  mode=m;$('sessionHeading').textContent=m==='class_late'?'Class Late':m==='tasbeeh'?'Tasbeeh':"Jama'ah";
  $('timedSession').hidden=m==='jamaah';$('jamaahSession').hidden=m!=='jamaah';
  document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('primary',b.dataset.mode===m));
@@ -58,9 +60,10 @@ async function loadRecords(){
  }).join('')||'<tr><td colspan="8">No Swalath records found.</td></tr>';
 }
 async function refresh(){students=await A.api('/students');fillStudents();await loadSettings();await loadRecords()}
-$('className').addEventListener('change',async()=>{if(countingStarted||sessionSaved)return;renderSession();await loadSettings()});
-$('lateTime').addEventListener('input',()=>{$('startCounting').disabled=true});
-$('tasbeehTime').addEventListener('input',()=>{$('startCounting').disabled=true});
+$('className').addEventListener('change',async()=>{if(countingStarted||sessionSaved)return;savedTimes=null;savedModes.clear();renderSession();await loadSettings()});
+const updateSettingsValidity=()=>{$('startCounting').disabled=!settingsMatchSaved()||!students.some(s=>s.class_name===$('className').value)};
+$('lateTime').addEventListener('input',updateSettingsValidity);
+$('tasbeehTime').addEventListener('input',updateSettingsValidity);
 $('sessionRows').addEventListener('change',e=>{
  if(!e.target.classList.contains('arrived'))return;
  const tr=e.target.closest('tr');
@@ -94,7 +97,7 @@ $('saveSession').addEventListener('click',async()=>{
  $('saveSession').disabled=true;
  try{
   await A.api('/swalath/session',{method:'POST',body:JSON.stringify({category:mode,class_name:$('className').value,record_date:$('sessionDate').value,students:list})});
-  sessionSaved=true;stopTimer();lockSessionControls(true);document.querySelectorAll('#sessionRows .arrived').forEach(c=>c.disabled=true);
+  sessionSaved=true;savedModes.add(mode);stopTimer();lockSessionControls(true);document.querySelectorAll('#sessionRows .arrived').forEach(c=>c.disabled=true);
   $('countingStatus').textContent='Register saved';await loadRecords();msg('Swalath register saved for '+list.length+' students.');
  }catch(e){$('saveSession').disabled=false;msg(e.message,true)}
 });
