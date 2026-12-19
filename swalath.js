@@ -23,7 +23,7 @@ function renderSession(){
  $('startCounting').disabled=!students.some(s=>s.class_name===$('className').value)||!savedTimes;
  $('startCounting').textContent='Start counting';$('countingStatus').textContent='Not started';$('countingHelp').textContent='The live counter has not started yet.';$('saveSession').disabled=true;
  const cls=$('className').value,rows=students.filter(s=>s.class_name===cls);
- $('sessionRows').innerHTML=rows.map(s=>'<tr data-student="'+s.id+'"><td data-label="Student"><strong>'+esc(s.name)+'</strong><div class="note count">0 Swalath</div></td><td data-label="Arrived"><select class="attendance-status" aria-label="Attendance status for '+esc(s.name)+'" disabled><option value="pending">Not marked</option><option value="present">Present</option><option value="absent">Absent</option></select></td><td data-label="Arrival time" class="arrival">—</td><td data-label="Late minutes" class="late">0</td></tr>').join('')||'<tr><td colspan="4">No students in this class.</td></tr>';
+ $('sessionRows').innerHTML=rows.map(s=>'<tr data-student="'+s.id+'"><td data-label="Student"><strong>'+esc(s.name)+'</strong><div class="note count">0 Swalath</div></td><td data-label="Attendance"><select class="attendance-status" aria-label="Attendance status for '+esc(s.name)+'" disabled><option value="pending">Not marked</option><option value="present">Present</option><option value="absent">Absent</option></select></td><td data-label="Arrival time" class="arrival">—</td><td data-label="Late minutes" class="late">0</td></tr>').join('')||'<tr><td colspan="4">No students in this class.</td></tr>';
  updateRows();
 }
 function updateRows(){
@@ -91,7 +91,7 @@ $('startCounting').addEventListener('click',async()=>{
    savedModes.add(mode);msg('This register has already been saved for the selected date. Check the student records.',true);return;
   }
   countingStarted=true;lockSessionControls(true);
-  $('startCounting').disabled=true;$('startCounting').textContent='Counting Started';$('countingStatus').textContent='Counting in progress';$('countingHelp').textContent='Counts update every minute. Tick a student to freeze their total.';$('timedSession').classList.add('is-counting');$('registerStartLabel').textContent=startTime();
+  $('startCounting').disabled=true;$('startCounting').textContent='Counting Started';$('countingStatus').textContent='Counting in progress';$('countingHelp').textContent='Counts update every minute. Set Present to freeze a student's total, or Absent to exclude them.';$('timedSession').classList.add('is-counting');$('registerStartLabel').textContent=startTime();
   $('saveSession').disabled=false;document.querySelectorAll('#sessionRows .attendance-status').forEach(c=>c.disabled=false);
   updateRows();stopTimer();countingTimer=setInterval(updateRows,1000);
  }catch(e){$('startCounting').disabled=false;msg('Could not verify the daily register: '+e.message,true)}
