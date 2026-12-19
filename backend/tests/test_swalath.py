@@ -62,7 +62,7 @@ def test_swalath_jamaah_recitation_edit_and_delete(client):
     assert len(listed[0]["recitation_history"]) == 1
     assert listed[0]["recitation_history"][0]["count"] == 40
 
-    updated = client.patch(f"/swalath/records/{record_id}", headers=headers, json={"assigned_count": 150})
+    updated = client.patch(f"/swalath/records/{record_id}", headers=headers, json={"assigned_count": 150, "jamaah_rakats": 3})
     assert updated.status_code == 200
     assert updated.json()["remaining_count"] == 110
 
