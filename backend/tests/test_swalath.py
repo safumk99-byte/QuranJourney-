@@ -231,3 +231,29 @@ def test_swalath_common_counter_counts_for_all_students_and_shows_completion(cli
 
     too_many = client.post("/swalath/common-counter/count", headers=headers, json={"count": 1})
     assert too_many.status_code == 422
+
+
+def test_swalath_common_counter_minus_one_reverses_latest_shared_count(client):
+    headers = login(client)
+    one = create_student(client, headers, "SWL-030", "Undo One")
+    two = create_student(client, headers, "SWL-031", "Undo Two")
+    for student, amount in ((one, 4), (two, 2)):
+        created = client.post("/swalath/records", headers=headers, json={
+            "student_id": student["id"], "category": "manual", "record_date": "2026-12-19",
+            "description": "Undo counter test", "assigned_count": amount, "recited_count": 0,
+        })
+        assert created.status_code == 201, created.text
+
+    added = client.post("/swalath/common-counter/count", headers=headers, json={"count": 2})
+    assert added.status_code == 200, added.text
+    assert added.json()["remaining_count"] == 2
+    undone = client.post("/swalath/common-counter/count", headers=headers, json={"count": -1})
+    assert undone.status_code == 200, undone.text
+    assert undone.json()["remaining_count"] == 3
+    by_name = {s["student_name"]: s for s in undone.json()["students"]}
+    assert by_name["Undo One"]["recited_count"] == 1
+    assert by_name["Undo Two"]["recited_count"] == 1
+    assert undone.json()["recited_count"] == 1
+
+    zero = client.post("/swalath/common-counter/count", headers=headers, json={"count": -2})
+    assert zero.status_code == 422

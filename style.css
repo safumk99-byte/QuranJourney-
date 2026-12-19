@@ -1275,3 +1275,36 @@ img{max-width:100%}
 :root[data-theme="dark"] .swalath-common-progress{background:#30483a}
 :root[data-theme="dark"] .swalath-student-complete,:root[data-theme="dark"] .swalath-student-pending{background:#1a2921;border-color:#3a5143;color:#d5e2d9}
 @media(max-width:600px){.swalath-common-display{padding:20px 14px}.swalath-common-actions .btn{flex:1;min-width:0}.swalath-student-complete,.swalath-student-pending{align-items:flex-start;flex-direction:column;gap:4px}}
+
+
+/* Refined single shared Swalath counter */
+.swalath-common-counter{position:relative;isolation:isolate}
+.swalath-common-counter:before{content:"";position:absolute;z-index:-1;inset:0 0 auto;height:5px;background:linear-gradient(90deg,#0d7655,#7dd6a5,#0d7655)}
+.swalath-common-display{position:relative;max-width:680px;margin:14px auto 26px;padding:clamp(24px,5vw,42px) 24px 26px;border:1px solid #cfe5d7;border-radius:28px;background:radial-gradient(circle at 50% 0,rgba(255,255,255,.96),rgba(232,247,238,.98) 65%,#e1f2e8);box-shadow:0 18px 45px rgba(20,94,61,.10);text-align:center}
+.swalath-common-display:before{content:"";position:absolute;inset:10px;border:1px solid rgba(28,122,78,.10);border-radius:21px;pointer-events:none}
+.swalath-common-number{position:relative;font-size:clamp(68px,14vw,112px);font-weight:850;line-height:1.02;letter-spacing:-.065em;color:#075b40;text-shadow:0 3px 0 rgba(255,255,255,.75);font-variant-numeric:tabular-nums}
+.swalath-common-caption{margin-top:12px;font-size:12px;font-weight:850;letter-spacing:.2em;color:#47745d}
+.swalath-common-progress{height:12px;margin:28px auto 13px;max-width:520px;border-radius:99px;background:#cfe4d6;overflow:hidden;box-shadow:inset 0 2px 4px rgba(17,75,46,.10)}
+.swalath-common-progress span{background:linear-gradient(90deg,#0d8059,#54c78b);box-shadow:0 0 12px rgba(38,169,105,.25)}
+.swalath-common-meta{gap:clamp(26px,8vw,76px);color:#557664;font-size:12px;font-weight:650}
+.swalath-common-meta strong{margin-top:5px;color:#124f37;font-size:clamp(20px,4vw,26px)}
+.swalath-common-actions{max-width:390px;margin:28px auto 0;gap:15px}
+.swalath-common-actions .btn{display:flex;flex:1;min-height:88px;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:20px;font-size:14px;box-shadow:0 7px 18px rgba(10,75,47,.12);transition:transform .15s ease,box-shadow .15s ease}
+.swalath-common-actions .btn:active:not(:disabled){transform:translateY(2px);box-shadow:0 3px 8px rgba(10,75,47,.12)}
+.swalath-common-actions .btn span{font-size:38px;line-height:1;font-weight:500}
+.swalath-common-actions .btn small{font-size:10px;letter-spacing:.13em;font-weight:850}
+.swalath-common-actions .counter-plus{background:linear-gradient(145deg,#087b53,#0b5c43);border:1px solid #0a6548;color:#fff}
+.swalath-common-actions .counter-minus{background:#fff;border:1px solid #c8ddd0;color:#285d43}
+.swalath-common-actions .btn:disabled{opacity:.38;box-shadow:none}
+.swalath-common-note{max-width:460px;margin:18px auto 0;line-height:1.55;color:#527260;font-size:12px}
+.swalath-completion-list{max-width:760px}
+.swalath-student-complete{background:linear-gradient(100deg,#effaf3,#fff);border-color:#cde9d7;padding:13px 16px;border-radius:13px}
+.swalath-student-complete span{display:inline-flex;align-items:center;gap:5px}
+.swalath-student-pending{padding:13px 16px;border-radius:13px}
+:root[data-theme="dark"] .swalath-common-display{background:radial-gradient(circle at 50% 0,#263e30,#192b21 70%);border-color:#3b624b;box-shadow:0 18px 45px rgba(0,0,0,.22)}
+:root[data-theme="dark"] .swalath-common-display:before{border-color:rgba(167,227,189,.12)}
+:root[data-theme="dark"] .swalath-common-number{color:#b7f1ce;text-shadow:none}
+:root[data-theme="dark"] .swalath-common-actions .counter-minus{background:#20382a;border-color:#45634f;color:#d8f1e1}
+:root[data-theme="dark"] .swalath-common-actions .counter-plus{background:linear-gradient(145deg,#16845b,#0d6245);border-color:#27966b;color:#fff}
+:root[data-theme="dark"] .swalath-student-complete{background:linear-gradient(100deg,#203d2d,#1a2c22);border-color:#426b50}
+@media(max-width:600px){.swalath-common-display{padding:27px 14px 22px;border-radius:22px}.swalath-common-number{font-size:clamp(64px,18vw,90px)}.swalath-common-actions{gap:10px;margin-top:23px}.swalath-common-actions .btn{min-height:78px;border-radius:16px}.swalath-common-actions .btn span{font-size:33px}.swalath-common-meta{gap:32px}}
