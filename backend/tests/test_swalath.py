@@ -282,4 +282,7 @@ def test_swalath_common_counter_minus_one_reverses_latest_shared_count(client):
     assert sum(s["remaining_count"] for s in by_name.values()) == 4
 
     zero = client.post("/swalath/common-counter/count", headers=headers, json={"count": -2})
-    assert zero.status_code == 422
+    assert zero.status_code == 200, zero.text
+    assert zero.json()["remaining_count"] == 6
+    assert zero.json()["recited_count"] == 0
+    assert all(student["recited_count"] == 0 for student in zero.json()["students"])
