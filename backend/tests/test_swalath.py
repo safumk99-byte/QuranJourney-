@@ -141,3 +141,28 @@ def test_swalath_session_saves_students_still_waiting_at_register_close(client):
     assert by_id[arrived["id"]]["arrived"] is True
     assert by_id[waiting["id"]]["assigned_count"] == 50
     assert by_id[waiting["id"]]["arrived"] is False
+
+
+
+def test_swalath_session_rejects_duplicate_even_when_nothing_was_recited(client):
+    headers = login(client)
+    student = create_student(client, headers, "SWL-009", "Duplicate Register Student")
+    client.put("/swalath/settings", headers=headers, json={
+        "class_name": "Morning Class", "class_late_time": "06:15", "tasbeeh_time": "06:30"
+    })
+    payload = {
+        "category": "class_late", "class_name": "Morning Class", "record_date": "2026-12-19",
+        "students": [{"student_id": student["id"], "present": True, "arrival_time": "06:20"}],
+    }
+    first = client.post("/swalath/session", headers=headers, json=payload)
+    assert first.status_code == 200, first.text
+
+    retry_payload = {
+        **payload,
+        "students": [{"student_id": student["id"], "present": True, "arrival_time": "06:17"}],
+    }
+    retry = client.post("/swalath/session", headers=headers, json=retry_payload)
+    assert retry.status_code == 409, retry.text
+    record = client.get("/swalath/records?category=class_late", headers=headers).json()[0]
+    assert record["arrival_time"] == "06:20"
+    assert record["assigned_count"] == 50
