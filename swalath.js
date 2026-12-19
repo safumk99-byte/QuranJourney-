@@ -68,8 +68,7 @@ async function loadRecords(){
 }
 
 async function loadCommonCounter(){
- let data;
- try{data=await A.api('/swalath/common-counter')}catch(e){$('commonRemaining').textContent='—';$('commonCounterStatus').textContent='Shared counter is temporarily unavailable.';$('commonStudentStatus').innerHTML='<p class="swalath-common-empty">Counter data could not be loaded.</p>';$('commonCountOne').disabled=true;$('commonCountMinus').disabled=true;return;}
+ const data=await A.api('/swalath/common-counter');
  const target=Number(data.target_count)||0,recited=Number(data.recited_count)||0,remaining=Number(data.remaining_count)||0;
  $('commonRemaining').textContent=remaining.toLocaleString('en-IN');
  $('commonRecited').textContent=recited.toLocaleString('en-IN');
@@ -83,9 +82,11 @@ async function loadCommonCounter(){
   pending.map(s=>'<div class="swalath-student-pending"><strong>'+esc(s.student_name)+'</strong><span>'+s.remaining_count.toLocaleString('en-IN')+' remaining</span></div>').join('')
  ): '<p class="swalath-common-empty">No Swalath records yet.</p>';
  const noStudents=!data.students.length;
- $('commonCountOne').disabled=remaining===0||noStudents;$('commonCountMinus').disabled=recited===0||noStudents;
- $('commonCounterStatus').textContent=remaining===0?(target?'All students have completed their Swalath.':'No Swalath is currently assigned.'):'Each count is credited to every student who still has Swalath remaining.';
+ $('commonCountOne').disabled=remaining===0||noStudents;
+ $('commonCountMinus').disabled=recited===0||noStudents;
+ $('commonCounterStatus').textContent=remaining===0?(target?'All students have completed their Swalath.':'No Swalath is currently assigned.'):"Each count reduces every student's remaining balance by one; completed students are skipped.";
 }
+
 async function incrementCommonCounter(count){
  $('commonCountOne').disabled=true;$('commonCountMinus').disabled=true;
  try{await A.api('/swalath/common-counter/count',{method:'POST',body:JSON.stringify({count})});await Promise.all([loadCommonCounter(),loadRecords()]);}

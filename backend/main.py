@@ -2307,21 +2307,18 @@ def _swalath_common_counter_snapshot(db: Session):
 @app.get("/swalath/common-counter")
 def get_swalath_common_counter(user: User = Depends(require_teacher), db: Session = Depends(get_db)):
     rows, students = _swalath_common_counter_snapshot(db)
-    target = max((item["remaining_count"] for item in students), default=0)
-    state = db.scalar(select(SwalathCommonCounterState).where(SwalathCommonCounterState.id == 1).with_for_update())
-    if state is None:
-        state = SwalathCommonCounterState(id=1, target_count=target, recited_count=0)
-        db.add(state)
-        db.commit()
-    elif state.target_count - state.recited_count != target:
-        # Keep the shared counter aligned when records are edited, deleted or recited elsewhere.
-        state.target_count = target
-        state.recited_count = 0
-        db.commit()
+    # The shared target is the sum of every active student's assigned Swalath.
+    # Recited and remaining totals are derived from the individual records so the
+    # global counter always reconciles exactly with the student accounts.
+    target = sum(item["assigned_count"] for item in students)
+    recited = sum(item["recited_count"] for item in students)
+    remaining = sum(item["remaining_count"] for item in students)
+    # This is a read-only snapshot. The write endpoint owns the state-row lock;
+    # avoiding a state lock here keeps a consistent lock order under concurrency.
     return {
-        "target_count": state.target_count,
-        "recited_count": state.recited_count,
-        "remaining_count": max(0, state.target_count - state.recited_count),
+        "target_count": target,
+        "recited_count": recited,
+        "remaining_count": remaining,
         "students": [{
             "student_id": item["student_id"], "student_name": item["student_name"],
             "assigned_count": item["assigned_count"], "recited_count": item["recited_count"],
@@ -2338,15 +2335,20 @@ def count_swalath_common_counter(data: SwalathCommonCounterInput, user: User = D
         db.add(state)
         db.flush()
     rows, students = _swalath_common_counter_snapshot(db)
-    target = max((item["remaining_count"] for item in students), default=0)
-    if state.target_count - state.recited_count != target:
+    target = sum(item["assigned_count"] for item in students)
+    recited = sum(item["recited_count"] for item in students)
+    remaining = sum(item["remaining_count"] for item in students)
+    # Reconcile any direct record edits/recitations before applying a shared change.
+    if state.target_count != target or state.recited_count != recited:
         state.target_count = target
-        state.recited_count = 0
-    remaining = max(0, state.target_count - state.recited_count)
+        state.recited_count = recited
 
     if data.count > 0:
-        if data.count > remaining:
-            raise HTTPException(status_code=422, detail="The shared Swalath counter cannot go beyond the remaining target.")
+        max_student_balance = max((item["remaining_count"] for item in students), default=0)
+        if data.count > max_student_balance:
+            raise HTTPException(status_code=422, detail="The shared count cannot exceed any student's remaining balance.")
+        # Each shared +1 applies one unit to every student who still has a
+        # balance. Batch counts repeat that same per-student operation.
         for item in students:
             to_apply = min(data.count, item["remaining_count"])
             for record in item["records"]:
@@ -2358,12 +2360,16 @@ def count_swalath_common_counter(data: SwalathCommonCounterInput, user: User = D
                     record.recited_count += applied
                     db.add(SwalathRecitation(record_id=record.id, count=applied))
                     to_apply -= applied
-        state.recited_count += data.count
+        applied_students = sum(min(data.count, item["remaining_count"]) for item in students)
+        state.target_count = target
+        state.recited_count = recited + applied_students
     else:
         undo_count = -data.count
-        if state.recited_count < undo_count:
+        # A shared undo restores the same number of units to every student
+        # who received them, without exceeding that student's assigned total.
+        undoable = sum(min(undo_count, item["recited_count"]) for item in students)
+        if undoable == 0:
             raise HTTPException(status_code=422, detail="The shared counter is already at zero; it cannot be reduced further.")
-        # Reverse the latest one-or-more recited units for each student, preserving an audit entry.
         for item in students:
             to_undo = min(undo_count, item["recited_count"])
             for record in reversed(item["records"]):
@@ -2374,7 +2380,8 @@ def count_swalath_common_counter(data: SwalathCommonCounterInput, user: User = D
                     record.recited_count -= applied
                     db.add(SwalathRecitation(record_id=record.id, count=-applied))
                     to_undo -= applied
-        state.recited_count -= undo_count
+        state.target_count = target
+        state.recited_count = recited - undoable
 
     db.commit()
     return get_swalath_common_counter(user=user, db=db)
