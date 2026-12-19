@@ -70,14 +70,23 @@ $('sessionRows').addEventListener('change',e=>{
  if(e.target.checked){const arrival=timeNow();tr.dataset.arrivalTime=arrival;tr.querySelector('.arrival').textContent=arrival;e.target.disabled=true}
  updateRows();
 });
-$('startCounting').addEventListener('click',()=>{
+$('startCounting').addEventListener('click',async()=>{
  if(countingStarted||sessionSaved)return;
  if(!settingsMatchSaved()){msg('Save the session times before starting the register.',true);return}
- if(!students.some(s=>s.class_name===$('className').value)){msg('No students are available in this class.',true);return}
- countingStarted=true;lockSessionControls(true);
- $('startCounting').disabled=true;$('startCounting').textContent='Counting Started';$('countingStatus').textContent='Live counting from '+startTime();
- $('saveSession').disabled=false;document.querySelectorAll('#sessionRows .arrived').forEach(c=>c.disabled=false);
- updateRows();stopTimer();countingTimer=setInterval(updateRows,1000);
+ const classStudents=students.filter(s=>s.class_name===$('className').value);
+ if(!classStudents.length){msg('No students are available in this class.',true);return}
+ $('startCounting').disabled=true;
+ try{
+  const prior=await A.api('/swalath/records?category='+encodeURIComponent(mode));
+  const ids=new Set(classStudents.map(s=>s.id));
+  if(prior.some(r=>r.record_date===$('sessionDate').value&&ids.has(r.student_id))){
+   savedModes.add(mode);msg('This register has already been saved for the selected date. Check the student records.',true);return;
+  }
+  countingStarted=true;lockSessionControls(true);
+  $('startCounting').disabled=true;$('startCounting').textContent='Counting Started';$('countingStatus').textContent='Live counting from '+startTime();
+  $('saveSession').disabled=false;document.querySelectorAll('#sessionRows .arrived').forEach(c=>c.disabled=false);
+  updateRows();stopTimer();countingTimer=setInterval(updateRows,1000);
+ }catch(e){$('startCounting').disabled=false;msg('Could not verify the daily register: '+e.message,true)}
 });
 document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
 $('saveSettings').addEventListener('click',async()=>{
