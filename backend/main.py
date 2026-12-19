@@ -143,8 +143,18 @@ class SwalathRecord(Base):
     recited_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     arrival_time: Mapped[str | None] = mapped_column(String(5), nullable=True)
     late_minutes: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    arrived: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    jamaah_rakats: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+
+class SwalathRecitation(Base):
+    __tablename__ = "swalath_recitations"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    record_id: Mapped[int] = mapped_column(ForeignKey("swalath_records.id", ondelete="CASCADE"), index=True)
+    count: Mapped[int] = mapped_column(Integer, nullable=False)
+    recited_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), index=True)
+
 
 class ParentStudent(Base):
     __tablename__ = "parent_students"
@@ -553,14 +563,22 @@ class SwalathSettingInput(BaseModel):
 class SwalathSessionStudent(BaseModel):
     student_id: int = Field(gt=0)
     present: bool = True
-    arrival_time: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    arrival_time: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
 
 
 class SwalathSessionInput(BaseModel):
     category: str
     class_name: str = Field(min_length=1, max_length=100)
     record_date: date
-    students: list[SwalathSessionStudent] = Field(default_factory=list, max_length=500)
+    students: list[SwalathSessionStudent] = Field(min_length=1, max_length=500)
+
+    @field_validator("class_name")
+    @classmethod
+    def clean_swalath_session_class(cls, value):
+        value = value.strip()
+        if not value:
+            raise ValueError("Class is required")
+        return value
 
     @field_validator("category")
     @classmethod
@@ -576,21 +594,27 @@ class SwalathRecordInput(BaseModel):
     record_date: date
     description: str = Field(default="", max_length=240)
     assigned_count: int = Field(ge=0, le=10000000)
-    recited_count: int = Field(default=0, ge=0, le=10000000)
+    recited_count: int = Field(default=0, ge=0, le=0)
     arrival_time: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
     late_minutes: int = Field(default=0, ge=0, le=1440)
+    jamaah_rakats: int | None = Field(default=None, ge=1, le=4)
 
     @model_validator(mode="after")
-    def recited_not_above_assigned(self):
+    def validate_swalath_record(self):
         if self.recited_count > self.assigned_count:
             raise ValueError("Recited count cannot exceed assigned count")
+        if self.category == "jamaah":
+            if self.jamaah_rakats is None or self.assigned_count != self.jamaah_rakats * 50:
+                raise ValueError("Jama'ah count must equal 50 Swalath per Masbooq rak'ah")
+        elif self.jamaah_rakats is not None:
+            raise ValueError("Masbooq rak'ahs are only valid for Jama'ah records")
         return self
 
 
 class SwalathRecordUpdate(BaseModel):
     description: str | None = Field(default=None, max_length=240)
     assigned_count: int | None = Field(default=None, ge=0, le=10000000)
-    recited_count: int | None = Field(default=None, ge=0, le=10000000)
+    jamaah_rakats: int | None = Field(default=None, ge=1, le=4)
 
 
 class SwalathReciteInput(BaseModel):
@@ -1334,6 +1358,14 @@ def startup() -> None:
             conn.execute(sql_text("ALTER TABLE exam_sessions ADD COLUMN report_month INTEGER NULL"))
         backfill = "UPDATE exam_sessions SET report_year = EXTRACT(YEAR FROM exam_date), report_month = EXTRACT(MONTH FROM exam_date) WHERE report_year IS NULL OR report_month IS NULL" if engine.dialect.name == "postgresql" else "UPDATE exam_sessions SET report_year = CAST(strftime('%Y', exam_date) AS INTEGER), report_month = CAST(strftime('%m', exam_date) AS INTEGER) WHERE report_year IS NULL OR report_month IS NULL"
         conn.execute(sql_text(backfill))
+    # Additive Swalath arrival-status migration for databases created before
+    # the register tracked students who were still waiting when it was saved.
+    swalath_columns = {c["name"] for c in inspect(engine).get_columns("swalath_records")}
+    with engine.begin() as conn:
+        if "arrived" not in swalath_columns:
+            conn.execute(sql_text("ALTER TABLE swalath_records ADD COLUMN arrived BOOLEAN NOT NULL DEFAULT TRUE"))
+        if "jamaah_rakats" not in swalath_columns:
+            conn.execute(sql_text("ALTER TABLE swalath_records ADD COLUMN jamaah_rakats INTEGER NULL"))
     # Additive auth-version migration for existing accounts.
     from sqlalchemy import inspect
     if "auth_token_version" not in {c["name"] for c in inspect(engine).get_columns("users")}:
@@ -2077,7 +2109,11 @@ def save_swalath_settings(data: SwalathSettingInput, user: User = Depends(requir
 
 @app.post("/swalath/session")
 def save_swalath_session(data: SwalathSessionInput, user: User = Depends(require_teacher), db: Session = Depends(get_db)):
-    setting = db.scalar(select(SwalathSetting).where(SwalathSetting.class_name == data.class_name))
+    # Lock the class settings row so concurrent attempts to save the same
+    # class/category/date serialize before the duplicate check.
+    setting = db.scalar(select(SwalathSetting).where(
+        SwalathSetting.class_name == data.class_name
+    ).with_for_update())
     if setting is None:
         raise HTTPException(status_code=422, detail="Save class Swalath times first")
     start_text = setting.class_late_time if data.category == "class_late" else setting.tasbeeh_time
@@ -2085,31 +2121,47 @@ def save_swalath_session(data: SwalathSessionInput, user: User = Depends(require
     ids = [item.student_id for item in data.students]
     if len(ids) != len(set(ids)):
         raise HTTPException(status_code=422, detail="Duplicate students are not allowed")
-    students = db.scalars(select(Student).where(Student.id.in_(ids), Student.is_active.is_(True), Student.class_name == data.class_name)).all() if ids else []
-    if len(students) != len(ids):
-        raise HTTPException(status_code=422, detail="All students must belong to the selected class")
+    students = db.scalars(select(Student).where(
+        Student.is_active.is_(True), Student.class_name == data.class_name
+    ).order_by(Student.id)).all()
+    class_student_ids = {student.id for student in students}
+    if set(ids) != class_student_ids:
+        raise HTTPException(
+            status_code=422,
+            detail="The register must include every active student in the selected class."
+        )
     by_id = {item.student_id: item for item in data.students}
+    # A daily timed register is immutable after its first successful save.
+    # This also makes retries after a lost network response safe: they cannot
+    # silently rewrite arrival times or assigned counts.
+    existing_ids = db.scalars(select(SwalathRecord.student_id).where(
+        SwalathRecord.student_id.in_(ids),
+        SwalathRecord.category == data.category,
+        SwalathRecord.record_date == data.record_date
+    )).all()
+    if existing_ids:
+        raise HTTPException(
+            status_code=409,
+            detail="This class register has already been saved for this date. Review the existing records instead of saving it again."
+        )
     saved = 0
     for student in students:
         item = by_id[student.id]
-        if not item.present:
-            continue
-        arrival = item.arrival_time or start_text
+        arrival = item.arrival_time
         arrival_minutes = int(arrival[:2]) * 60 + int(arrival[3:])
         late = max(0, arrival_minutes - start_minutes)
         assigned = late * 10
-        existing = db.scalar(select(SwalathRecord).where(
-            SwalathRecord.student_id == student.id, SwalathRecord.category == data.category,
-            SwalathRecord.record_date == data.record_date
-        ))
-        if existing is None:
-            existing = SwalathRecord(student_id=student.id, category=data.category, record_date=data.record_date)
-            db.add(existing)
-        existing.description = "Late arrival" if data.category == "class_late" else "Late for Tasbeeh"
-        existing.arrival_time = arrival
-        existing.late_minutes = late
-        existing.assigned_count = assigned
-        existing.recited_count = min(existing.recited_count or 0, assigned)
+        row = SwalathRecord(
+            student_id=student.id,
+            category=data.category,
+            record_date=data.record_date,
+            description="Late arrival" if data.category == "class_late" else "Late for Tasbeeh",
+            arrival_time=arrival,
+            late_minutes=late,
+            arrived=item.present,
+            assigned_count=assigned,
+        )
+        db.add(row)
         saved += 1
     db.commit()
     return {"saved_students": saved, "category": data.category, "date": data.record_date.isoformat()}
@@ -2125,34 +2177,51 @@ def list_swalath_records(student_id: int | None = Query(default=None, gt=0), cat
             raise HTTPException(status_code=422, detail="Invalid Swalath category")
         query = query.where(SwalathRecord.category == category)
     rows = db.scalars(query.order_by(SwalathRecord.record_date.desc(), SwalathRecord.id.desc())).all()
+    record_ids = [r.id for r in rows]
+    recitations = db.scalars(select(SwalathRecitation).where(SwalathRecitation.record_id.in_(record_ids)).order_by(SwalathRecitation.recited_at, SwalathRecitation.id)).all() if record_ids else []
+    history_by_record = {}
+    for entry in recitations:
+        history_by_record.setdefault(entry.record_id, []).append({"count": entry.count, "recited_at": entry.recited_at.isoformat()})
     return [{"id": r.id, "student_id": r.student_id, "student_name": db.get(Student, r.student_id).name,
              "category": r.category, "record_date": r.record_date.isoformat(), "description": r.description,
              "assigned_count": r.assigned_count, "recited_count": r.recited_count,
              "remaining_count": max(0, r.assigned_count-r.recited_count), "arrival_time": r.arrival_time,
-             "late_minutes": r.late_minutes} for r in rows]
+             "late_minutes": r.late_minutes, "arrived": r.arrived, "jamaah_rakats": r.jamaah_rakats,
+             "recitation_history": history_by_record.get(r.id, [])} for r in rows]
 
 
 @app.post("/swalath/records", status_code=201)
 def create_swalath_record(data: SwalathRecordInput, user: User = Depends(require_teacher), db: Session = Depends(get_db)):
     check_student_access(data.student_id, user, db)
-    row = SwalathRecord(**data.model_dump())
+    row = SwalathRecord(**data.model_dump(exclude={"jamaah_rakats"}))
+    row.jamaah_rakats = data.jamaah_rakats
     db.add(row)
     db.commit()
     db.refresh(row)
     return {"id": row.id, "student_id": row.student_id, "category": row.category, "record_date": row.record_date.isoformat(),
             "description": row.description, "assigned_count": row.assigned_count, "recited_count": row.recited_count,
-            "remaining_count": row.assigned_count-row.recited_count}
+            "remaining_count": row.assigned_count-row.recited_count, "jamaah_rakats": row.jamaah_rakats}
 
 
 @app.patch("/swalath/records/{record_id}")
 def update_swalath_record(record_id: int, data: SwalathRecordUpdate, user: User = Depends(require_teacher), db: Session = Depends(get_db)):
-    row = db.get(SwalathRecord, record_id)
+    row = db.scalar(select(SwalathRecord).where(SwalathRecord.id == record_id).with_for_update())
     if row is None:
         raise HTTPException(status_code=404, detail="Swalath record not found")
     check_student_access(row.student_id, user, db)
     changes = data.model_dump(exclude_unset=True)
+    if row.category == "jamaah":
+        new_rakats = changes.get("jamaah_rakats", row.jamaah_rakats)
+        if new_rakats is None:
+            raise HTTPException(status_code=422, detail="Jama'ah record needs a valid Masbooq rak'ah count before editing.")
+        if "assigned_count" in changes and changes["assigned_count"] != new_rakats * 50:
+            raise HTTPException(status_code=422, detail="Jama'ah count must equal 50 Swalath per Masbooq rak'ah.")
+        row.jamaah_rakats = new_rakats
+        row.assigned_count = new_rakats * 50
+    elif "jamaah_rakats" in changes:
+        raise HTTPException(status_code=422, detail="Masbooq rak'ahs can only be changed on Jama'ah records.")
     for key, value in changes.items():
-        if value is not None:
+        if key != "jamaah_rakats" and value is not None:
             setattr(row, key, value)
     if row.recited_count > row.assigned_count:
         raise HTTPException(status_code=422, detail="Recited count cannot exceed assigned count")
@@ -2163,13 +2232,14 @@ def update_swalath_record(record_id: int, data: SwalathRecordUpdate, user: User 
 
 @app.post("/swalath/records/{record_id}/recite")
 def recite_swalath(record_id: int, data: SwalathReciteInput, user: User = Depends(require_teacher), db: Session = Depends(get_db)):
-    row = db.get(SwalathRecord, record_id)
+    row = db.scalar(select(SwalathRecord).where(SwalathRecord.id == record_id).with_for_update())
     if row is None:
         raise HTTPException(status_code=404, detail="Swalath record not found")
     check_student_access(row.student_id, user, db)
     if row.recited_count + data.count > row.assigned_count:
         raise HTTPException(status_code=422, detail="Recited count cannot exceed assigned count")
     row.recited_count += data.count
+    db.add(SwalathRecitation(record_id=row.id, count=data.count))
     db.commit()
     return {"id": row.id, "assigned_count": row.assigned_count, "recited_count": row.recited_count,
             "remaining_count": row.assigned_count-row.recited_count}
@@ -2181,6 +2251,7 @@ def delete_swalath_record(record_id: int, user: User = Depends(require_teacher),
     if row is None:
         raise HTTPException(status_code=404, detail="Swalath record not found")
     check_student_access(row.student_id, user, db)
+    db.execute(sql_text("DELETE FROM swalath_recitations WHERE record_id = :record_id"), {"record_id": record_id})
     db.delete(row)
     db.commit()
     return {"deleted": True, "id": record_id}
