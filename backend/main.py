@@ -637,7 +637,14 @@ class SwalathReciteInput(BaseModel):
     count: int = Field(gt=0, le=10000000)
 
 class SwalathCommonCounterInput(BaseModel):
-    count: int = Field(gt=0, le=10000000)
+    count: int = Field(ge=-10000000, le=10000000)
+
+    @field_validator("count")
+    @classmethod
+    def nonzero_counter_change(cls, value):
+        if value == 0:
+            raise ValueError("Counter change cannot be zero")
+        return value
 
 
 class LegacyMigrationInput(BaseModel):
@@ -2336,24 +2343,42 @@ def count_swalath_common_counter(data: SwalathCommonCounterInput, user: User = D
         state.target_count = target
         state.recited_count = 0
     remaining = max(0, state.target_count - state.recited_count)
-    if data.count > remaining:
-        raise HTTPException(status_code=422, detail="The shared Swalath counter cannot go beyond the remaining target.")
-    if remaining == 0:
-        raise HTTPException(status_code=409, detail="All students have completed their Swalath.")
-    for item in students:
-        to_apply = min(data.count, item["remaining_count"])
-        for record in item["records"]:
-            if to_apply <= 0:
-                break
-            record_remaining = max(0, record.assigned_count - record.recited_count)
-            applied = min(to_apply, record_remaining)
-            if applied:
-                record.recited_count += applied
-                db.add(SwalathRecitation(record_id=record.id, count=applied))
-                to_apply -= applied
-    state.recited_count += data.count
+
+    if data.count > 0:
+        if data.count > remaining:
+            raise HTTPException(status_code=422, detail="The shared Swalath counter cannot go beyond the remaining target.")
+        for item in students:
+            to_apply = min(data.count, item["remaining_count"])
+            for record in item["records"]:
+                if to_apply <= 0:
+                    break
+                record_remaining = max(0, record.assigned_count - record.recited_count)
+                applied = min(to_apply, record_remaining)
+                if applied:
+                    record.recited_count += applied
+                    db.add(SwalathRecitation(record_id=record.id, count=applied))
+                    to_apply -= applied
+        state.recited_count += data.count
+    else:
+        undo_count = -data.count
+        if state.recited_count < undo_count:
+            raise HTTPException(status_code=422, detail="The shared counter is already at zero; it cannot be reduced further.")
+        # Reverse the latest one-or-more recited units for each student, preserving an audit entry.
+        for item in students:
+            to_undo = min(undo_count, item["recited_count"])
+            for record in reversed(item["records"]):
+                if to_undo <= 0:
+                    break
+                applied = min(to_undo, record.recited_count)
+                if applied:
+                    record.recited_count -= applied
+                    db.add(SwalathRecitation(record_id=record.id, count=-applied))
+                    to_undo -= applied
+        state.recited_count -= undo_count
+
     db.commit()
     return get_swalath_common_counter(user=user, db=db)
+
 
 
 @app.delete("/swalath/records/{record_id}")
