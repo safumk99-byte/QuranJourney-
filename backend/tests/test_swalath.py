@@ -50,7 +50,7 @@ def test_swalath_jamaah_recitation_edit_and_delete(client):
     student = create_student(client, headers, "SWL-003", "Jamaah Student")
     created = client.post("/swalath/records", headers=headers, json={
         "student_id": student["id"], "category": "jamaah", "record_date": date(2026, 12, 19).isoformat(),
-        "description": "2 Masbooq rak'ahs", "assigned_count": 100, "recited_count": 0,
+        "description": "2 Masbooq rak'ahs", "jamaah_rakats": 2, "assigned_count": 100, "recited_count": 0,
     })
     assert created.status_code == 201, created.text
     record_id = created.json()["id"]
@@ -58,6 +58,8 @@ def test_swalath_jamaah_recitation_edit_and_delete(client):
     recited = client.post(f"/swalath/records/{record_id}/recite", headers=headers, json={"count": 40})
     assert recited.status_code == 200
     assert recited.json()["remaining_count"] == 60
+    listed = client.get("/swalath/records?category=jamaah", headers=headers).json()
+    assert listed[0]["recitation_history"] == [{"count": 40, "recited_at": listed[0]["recitation_history"][0]["recited_at"]}]
 
     updated = client.patch(f"/swalath/records/{record_id}", headers=headers, json={"assigned_count": 150})
     assert updated.status_code == 200
@@ -79,3 +81,39 @@ def test_swalath_rejects_cross_class_students(client):
         "students": [{"student_id": student["id"], "arrival_time": "06:20"}],
     })
     assert response.status_code == 422
+
+
+
+def test_swalath_jamaah_server_enforces_fifty_per_rakath(client):
+    headers = login(client)
+    student = create_student(client, headers, "SWL-005", "Jamaah Formula Student")
+    response = client.post("/swalath/records", headers=headers, json={
+        "student_id": student["id"], "category": "jamaah",
+        "record_date": "2026-12-19", "description": "2 Masbooq rak'ahs",
+        "jamaah_rakats": 2, "assigned_count": 150, "recited_count": 0,
+    })
+    assert response.status_code == 422
+
+
+def test_swalath_session_does_not_erase_already_recited_count(client):
+    headers = login(client)
+    student = create_student(client, headers, "SWL-006", "Preserved Recitation Student")
+    client.put("/swalath/settings", headers=headers, json={
+        "class_name": "Morning Class", "class_late_time": "06:15", "tasbeeh_time": "06:30"
+    })
+    created = client.post("/swalath/session", headers=headers, json={
+        "category": "class_late", "class_name": "Morning Class", "record_date": "2026-12-19",
+        "students": [{"student_id": student["id"], "arrival_time": "06:20"}],
+    })
+    assert created.status_code == 200
+    record = client.get("/swalath/records?category=class_late", headers=headers).json()[0]
+    recited = client.post(f"/swalath/records/{record['id']}/recite", headers=headers, json={"count": 20})
+    assert recited.status_code == 200
+    retry = client.post("/swalath/session", headers=headers, json={
+        "category": "class_late", "class_name": "Morning Class", "record_date": "2026-12-19",
+        "students": [{"student_id": student["id"], "arrival_time": "06:16"}],
+    })
+    assert retry.status_code == 409
+    after = client.get("/swalath/records?category=class_late", headers=headers).json()[0]
+    assert after["assigned_count"] == 50
+    assert after["recited_count"] == 20
