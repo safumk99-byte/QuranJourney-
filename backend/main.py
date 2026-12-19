@@ -149,6 +149,14 @@ class SwalathRecord(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 
+class SwalathCommonCounterState(Base):
+    __tablename__ = "swalath_common_counter_state"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
+    target_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    recited_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+
+
 class SwalathRecitation(Base):
     __tablename__ = "swalath_recitations"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -627,6 +635,10 @@ class SwalathRecordUpdate(BaseModel):
 
 class SwalathReciteInput(BaseModel):
     count: int = Field(gt=0, le=10000000)
+
+class SwalathCommonCounterInput(BaseModel):
+    count: int = Field(gt=0, le=10000000)
+
 
 class LegacyMigrationInput(BaseModel):
     students: list[dict] = Field(default_factory=list, max_length=5000)
@@ -2260,6 +2272,87 @@ def recite_swalath(record_id: int, data: SwalathReciteInput, user: User = Depend
     db.commit()
     return {"id": row.id, "assigned_count": row.assigned_count, "recited_count": row.recited_count,
             "remaining_count": row.assigned_count-row.recited_count}
+
+
+
+def _swalath_common_counter_snapshot(db: Session):
+    rows = db.execute(
+        select(SwalathRecord, Student.name)
+        .join(Student, Student.id == SwalathRecord.student_id)
+        .where(Student.is_active.is_(True))
+        .order_by(Student.name, SwalathRecord.record_date, SwalathRecord.id)
+    ).all()
+    per_student = {}
+    for record, student_name in rows:
+        item = per_student.setdefault(record.student_id, {
+            "student_id": record.student_id, "student_name": student_name,
+            "assigned_count": 0, "recited_count": 0, "remaining_count": 0, "records": []
+        })
+        item["assigned_count"] += record.assigned_count
+        item["recited_count"] += record.recited_count
+        item["remaining_count"] += max(0, record.assigned_count - record.recited_count)
+        item["records"].append(record)
+    students = [item for item in per_student.values() if item["assigned_count"] > 0]
+    return rows, students
+
+
+@app.get("/swalath/common-counter")
+def get_swalath_common_counter(user: User = Depends(require_teacher), db: Session = Depends(get_db)):
+    rows, students = _swalath_common_counter_snapshot(db)
+    target = max((item["remaining_count"] for item in students), default=0)
+    state = db.scalar(select(SwalathCommonCounterState).where(SwalathCommonCounterState.id == 1).with_for_update())
+    if state is None:
+        state = SwalathCommonCounterState(id=1, target_count=target, recited_count=0)
+        db.add(state)
+        db.commit()
+    elif state.target_count - state.recited_count != target:
+        # Keep the shared counter aligned when records are edited, deleted or recited elsewhere.
+        state.target_count = target
+        state.recited_count = 0
+        db.commit()
+    return {
+        "target_count": state.target_count,
+        "recited_count": state.recited_count,
+        "remaining_count": max(0, state.target_count - state.recited_count),
+        "students": [{
+            "student_id": item["student_id"], "student_name": item["student_name"],
+            "assigned_count": item["assigned_count"], "recited_count": item["recited_count"],
+            "remaining_count": item["remaining_count"], "completed": item["remaining_count"] == 0
+        } for item in students]
+    }
+
+
+@app.post("/swalath/common-counter/count")
+def count_swalath_common_counter(data: SwalathCommonCounterInput, user: User = Depends(require_teacher), db: Session = Depends(get_db)):
+    state = db.scalar(select(SwalathCommonCounterState).where(SwalathCommonCounterState.id == 1).with_for_update())
+    if state is None:
+        state = SwalathCommonCounterState(id=1, target_count=0, recited_count=0)
+        db.add(state)
+        db.flush()
+    rows, students = _swalath_common_counter_snapshot(db)
+    target = max((item["remaining_count"] for item in students), default=0)
+    if state.target_count - state.recited_count != target:
+        state.target_count = target
+        state.recited_count = 0
+    remaining = max(0, state.target_count - state.recited_count)
+    if data.count > remaining:
+        raise HTTPException(status_code=422, detail="The shared Swalath counter cannot go beyond the remaining target.")
+    if remaining == 0:
+        raise HTTPException(status_code=409, detail="All students have completed their Swalath.")
+    for item in students:
+        to_apply = min(data.count, item["remaining_count"])
+        for record in item["records"]:
+            if to_apply <= 0:
+                break
+            record_remaining = max(0, record.assigned_count - record.recited_count)
+            applied = min(to_apply, record_remaining)
+            if applied:
+                record.recited_count += applied
+                db.add(SwalathRecitation(record_id=record.id, count=applied))
+                to_apply -= applied
+    state.recited_count += data.count
+    db.commit()
+    return get_swalath_common_counter(user=user, db=db)
 
 
 @app.delete("/swalath/records/{record_id}")
