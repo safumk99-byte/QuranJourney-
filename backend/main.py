@@ -143,6 +143,7 @@ class SwalathRecord(Base):
     recited_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     arrival_time: Mapped[str | None] = mapped_column(String(5), nullable=True)
     late_minutes: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    arrived: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 
@@ -1355,6 +1356,12 @@ def startup() -> None:
             conn.execute(sql_text("ALTER TABLE exam_sessions ADD COLUMN report_month INTEGER NULL"))
         backfill = "UPDATE exam_sessions SET report_year = EXTRACT(YEAR FROM exam_date), report_month = EXTRACT(MONTH FROM exam_date) WHERE report_year IS NULL OR report_month IS NULL" if engine.dialect.name == "postgresql" else "UPDATE exam_sessions SET report_year = CAST(strftime('%Y', exam_date) AS INTEGER), report_month = CAST(strftime('%m', exam_date) AS INTEGER) WHERE report_year IS NULL OR report_month IS NULL"
         conn.execute(sql_text(backfill))
+    # Additive Swalath arrival-status migration for databases created before
+    # the register tracked students who were still waiting when it was saved.
+    swalath_columns = {c["name"] for c in inspect(engine).get_columns("swalath_records")}
+    if "arrived" not in swalath_columns:
+        with engine.begin() as conn:
+            conn.execute(sql_text("ALTER TABLE swalath_records ADD COLUMN arrived BOOLEAN NOT NULL DEFAULT TRUE"))
     # Additive auth-version migration for existing accounts.
     from sqlalchemy import inspect
     if "auth_token_version" not in {c["name"] for c in inspect(engine).get_columns("users")}:
@@ -2113,8 +2120,6 @@ def save_swalath_session(data: SwalathSessionInput, user: User = Depends(require
     saved = 0
     for student in students:
         item = by_id[student.id]
-        if not item.present:
-            continue
         arrival = item.arrival_time or start_text
         arrival_minutes = int(arrival[:2]) * 60 + int(arrival[3:])
         late = max(0, arrival_minutes - start_minutes)
@@ -2131,6 +2136,7 @@ def save_swalath_session(data: SwalathSessionInput, user: User = Depends(require
         existing.description = "Late arrival" if data.category == "class_late" else "Late for Tasbeeh"
         existing.arrival_time = arrival
         existing.late_minutes = late
+        existing.arrived = item.present
         existing.assigned_count = assigned
         saved += 1
     db.commit()
@@ -2156,7 +2162,8 @@ def list_swalath_records(student_id: int | None = Query(default=None, gt=0), cat
              "category": r.category, "record_date": r.record_date.isoformat(), "description": r.description,
              "assigned_count": r.assigned_count, "recited_count": r.recited_count,
              "remaining_count": max(0, r.assigned_count-r.recited_count), "arrival_time": r.arrival_time,
-             "late_minutes": r.late_minutes, "recitation_history": history_by_record.get(r.id, [])} for r in rows]
+             "late_minutes": r.late_minutes, "arrived": r.arrived,
+             "recitation_history": history_by_record.get(r.id, [])} for r in rows]
 
 
 @app.post("/swalath/records", status_code=201)
