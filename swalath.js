@@ -17,7 +17,7 @@ function fillStudents(){
  renderSession();
 }
 function renderSession(){
- stopTimer();countingStarted=false;sessionSaved=false;lockSessionControls(false);
+ stopTimer();countingStarted=false;sessionSaved=false;lockSessionControls(false);$('timedSession').classList.remove('is-counting','is-saved');
  $('registerClassLabel').textContent=$('className').value||'—';
  $('registerStudentCount').textContent=students.filter(s=>s.class_name===$('className').value).length;
  $('startCounting').disabled=!students.some(s=>s.class_name===$('className').value)||!savedTimes;
@@ -49,7 +49,7 @@ function setMode(m){
  if(countingStarted){msg('Save the current register before switching sections.',true);return}
  if(savedModes.has(m)){msg('This register has already been saved for the selected date.',true);return}
  if(sessionSaved){sessionSaved=false;renderSession()}
- mode=m;$('sessionHeading').textContent=m==='class_late'?'Class Late':m==='tasbeeh'?'Tasbeeh':"Jama'ah";
+ mode=m;$('sessionHeading').textContent=m==='class_late'?'Class Late':m==='tasbeeh'?'Class Tasbeeh':"Jama'ah";
  $('timedSession').hidden=m==='jamaah';$('jamaahSession').hidden=m!=='jamaah';
  $('registerStartLabel').textContent=m==='class_late'?(savedTimes?.class_late_time||'—'):(savedTimes?.tasbeeh_time||'—');
  document.querySelectorAll('[data-mode]').forEach(b=>{b.classList.toggle('primary',b.dataset.mode===m);b.setAttribute('aria-pressed',String(b.dataset.mode===m))});
@@ -62,6 +62,7 @@ async function loadRecords(){
  $('totals').innerHTML='<div class="swalath-summary-card"><span>Total assigned</span><strong>'+assigned.toLocaleString('en-IN')+'</strong></div><div class="swalath-summary-card"><span>Total recited</span><strong>'+recited.toLocaleString('en-IN')+'</strong></div><div class="swalath-summary-card"><span>Total remaining</span><strong>'+(assigned-recited).toLocaleString('en-IN')+'</strong></div>';
  $('recordRows').innerHTML=records.map(r=>{
   const history=(r.recitation_history||[]).map(x=>esc(x.count)+' on '+esc(x.recited_at)).join('<br>')||'—';
+  const categoryLabel=({class_late:'Class Late',tasbeeh:'Class Tasbeeh',jamaah:"Jama'ah",manual:'Manual'})[r.category]||r.category;
   return '<tr><td data-label="Date">'+esc(r.record_date)+'</td><td data-label="Student">'+esc(r.student_name)+'</td><td data-label="Type">'+esc(r.category.replace('_',' '))+'</td><td data-label="Assigned">'+r.assigned_count.toLocaleString('en-IN')+'</td><td data-label="Recited">'+r.recited_count.toLocaleString('en-IN')+'</td><td data-label="Remaining"><strong>'+r.remaining_count.toLocaleString('en-IN')+'</strong></td><td data-label="Arrival">'+(r.category==='class_late'||r.category==='tasbeeh'?(r.arrived?'Arrived':'Not yet arrived'):'—')+'</td><td data-label="Recitation history">'+history+'</td><td data-label="Actions"><button class="mini-btn" data-recite="'+r.id+'">Mark recited</button> <button class="mini-btn" data-edit="'+r.id+'">Edit</button> <button class="mini-btn" data-delete="'+r.id+'">Delete</button></td></tr>';
  }).join('')||'<tr><td colspan="9">No Swalath records found.</td></tr>';
 }
@@ -90,7 +91,7 @@ $('startCounting').addEventListener('click',async()=>{
    savedModes.add(mode);msg('This register has already been saved for the selected date. Check the student records.',true);return;
   }
   countingStarted=true;lockSessionControls(true);
-  $('startCounting').disabled=true;$('startCounting').textContent='Counting Started';$('countingStatus').textContent='Counting in progress';$('countingHelp').textContent='Counts update every minute. Tick a student to freeze their total.';$('registerStartLabel').textContent=startTime();
+  $('startCounting').disabled=true;$('startCounting').textContent='Counting Started';$('countingStatus').textContent='Counting in progress';$('countingHelp').textContent='Counts update every minute. Tick a student to freeze their total.';$('timedSession').classList.add('is-counting');$('registerStartLabel').textContent=startTime();
   $('saveSession').disabled=false;document.querySelectorAll('#sessionRows .arrived').forEach(c=>c.disabled=false);
   updateRows();stopTimer();countingTimer=setInterval(updateRows,1000);
  }catch(e){$('startCounting').disabled=false;msg('Could not verify the daily register: '+e.message,true)}
@@ -103,6 +104,8 @@ $('saveSettings').addEventListener('click',async()=>{
   const saved=await A.api('/swalath/settings',{method:'PUT',body:JSON.stringify(payload)});
   savedTimes={class_late_time:saved.class_late_time,tasbeeh_time:saved.tasbeeh_time};
   $('startCounting').disabled=!students.some(s=>s.class_name===$('className').value);
+  $('settingsHint').textContent='Saved times are ready for this class.';
+  $('registerStartLabel').textContent=mode==='class_late'?savedTimes.class_late_time:savedTimes.tasbeeh_time;
   msg('Swalath session times saved.');updateRows();
  }catch(e){msg(e.message,true)}
 });
@@ -114,7 +117,7 @@ $('saveSession').addEventListener('click',async()=>{
  try{
   await A.api('/swalath/session',{method:'POST',body:JSON.stringify({category:mode,class_name:$('className').value,record_date:$('sessionDate').value,students:list})});
   sessionSaved=true;countingStarted=false;savedModes.add(mode);stopTimer();lockSessionControls(true);$('sessionDate').disabled=false;document.querySelectorAll('[data-mode]').forEach(b=>b.disabled=false);document.querySelectorAll('#sessionRows .arrived').forEach(c=>c.disabled=true);
-  $('countingStatus').textContent='Register saved';$('countingHelp').textContent='This register has been saved. View the student records below.';await loadRecords();msg('Swalath register saved for '+list.length+' students.');
+  $('countingStatus').textContent='Register saved';$('countingHelp').textContent='This register has been saved. View the student records below.';$('timedSession').classList.remove('is-counting');$('timedSession').classList.add('is-saved');await loadRecords();msg('Swalath register saved for '+list.length+' students.');
  }catch(e){
   try{
    const prior=await A.api('/swalath/records?category='+encodeURIComponent(mode));
