@@ -16,6 +16,7 @@ on:
       - sw.js
       - swalath.js
       - swalath.html
+      - style.css
       - scripts/test-exam-quran-links.cjs
       - scripts/test-quran-reader.cjs
       - .github/workflows/build-quran-data.yml
