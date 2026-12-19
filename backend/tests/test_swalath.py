@@ -1,0 +1,81 @@
+from datetime import date
+
+
+def login(client):
+    response = client.post("/auth/login", json={"login_id": "test_teacher", "password": "Test-Teacher-Password-123!"})
+    assert response.status_code == 200, response.text
+    return {"Authorization": f"Bearer {response.json()['access_token']}"}
+
+
+def create_student(client, headers, code, name, class_name="Morning Class"):
+    response = client.post("/students", headers=headers, json={
+        "student_code": code, "name": name, "class_name": class_name
+    })
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def test_swalath_class_late_and_tasbeeh_calculate_each_late_minute(client):
+    headers = login(client)
+    one = create_student(client, headers, "SWL-001", "Swalath One")
+    two = create_student(client, headers, "SWL-002", "Swalath Two")
+    saved = client.put("/swalath/settings", headers=headers, json={
+        "class_name": "Morning Class", "class_late_time": "06:15", "tasbeeh_time": "06:30"
+    })
+    assert saved.status_code == 200, saved.text
+
+    late = client.post("/swalath/session", headers=headers, json={
+        "category": "class_late", "class_name": "Morning Class", "record_date": "2026-12-19",
+        "students": [
+            {"student_id": one["id"], "present": True, "arrival_time": "06:18"},
+            {"student_id": two["id"], "present": True, "arrival_time": "06:20"},
+        ],
+    })
+    assert late.status_code == 200, late.text
+    rows = client.get("/swalath/records?category=class_late", headers=headers).json()
+    assert {r["student_id"]: r["assigned_count"] for r in rows} == {one["id"]: 30, two["id"]: 50}
+
+    tasbeeh = client.post("/swalath/session", headers=headers, json={
+        "category": "tasbeeh", "class_name": "Morning Class", "record_date": "2026-12-19",
+        "students": [{"student_id": one["id"], "present": True, "arrival_time": "06:32"}],
+    })
+    assert tasbeeh.status_code == 200, tasbeeh.text
+    rows = client.get("/swalath/records?category=tasbeeh", headers=headers).json()
+    assert rows[0]["assigned_count"] == 20
+    assert rows[0]["late_minutes"] == 2
+
+
+def test_swalath_jamaah_recitation_edit_and_delete(client):
+    headers = login(client)
+    student = create_student(client, headers, "SWL-003", "Jamaah Student")
+    created = client.post("/swalath/records", headers=headers, json={
+        "student_id": student["id"], "category": "jamaah", "record_date": date(2026, 12, 19).isoformat(),
+        "description": "2 Masbooq rak'ahs", "assigned_count": 100, "recited_count": 0,
+    })
+    assert created.status_code == 201, created.text
+    record_id = created.json()["id"]
+
+    recited = client.post(f"/swalath/records/{record_id}/recite", headers=headers, json={"count": 40})
+    assert recited.status_code == 200
+    assert recited.json()["remaining_count"] == 60
+
+    updated = client.patch(f"/swalath/records/{record_id}", headers=headers, json={"assigned_count": 150})
+    assert updated.status_code == 200
+    assert updated.json()["remaining_count"] == 110
+
+    deleted = client.delete(f"/swalath/records/{record_id}", headers=headers)
+    assert deleted.status_code == 200
+    assert deleted.json()["deleted"] is True
+
+
+def test_swalath_rejects_cross_class_students(client):
+    headers = login(client)
+    student = create_student(client, headers, "SWL-004", "Other Class", "Class B")
+    client.put("/swalath/settings", headers=headers, json={
+        "class_name": "Class A", "class_late_time": "06:15", "tasbeeh_time": "06:15"
+    })
+    response = client.post("/swalath/session", headers=headers, json={
+        "category": "class_late", "class_name": "Class A", "record_date": "2026-12-19",
+        "students": [{"student_id": student["id"], "arrival_time": "06:20"}],
+    })
+    assert response.status_code == 422
