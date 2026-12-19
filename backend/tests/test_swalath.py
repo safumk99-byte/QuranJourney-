@@ -118,3 +118,26 @@ def test_swalath_session_does_not_erase_already_recited_count(client):
     after = client.get("/swalath/records?category=class_late", headers=headers).json()[0]
     assert after["assigned_count"] == 50
     assert after["recited_count"] == 20
+
+
+def test_swalath_session_saves_students_still_waiting_at_register_close(client):
+    headers = login(client)
+    arrived = create_student(client, headers, "SWL-007", "Arrived Student")
+    waiting = create_student(client, headers, "SWL-008", "Waiting Student")
+    client.put("/swalath/settings", headers=headers, json={
+        "class_name": "Morning Class", "class_late_time": "06:15", "tasbeeh_time": "06:30"
+    })
+    response = client.post("/swalath/session", headers=headers, json={
+        "category": "class_late", "class_name": "Morning Class", "record_date": "2026-12-19",
+        "students": [
+            {"student_id": arrived["id"], "present": True, "arrival_time": "06:18"},
+            {"student_id": waiting["id"], "present": False, "arrival_time": "06:20"},
+        ],
+    })
+    assert response.status_code == 200, response.text
+    rows = client.get("/swalath/records?category=class_late", headers=headers).json()
+    by_id = {row["student_id"]: row for row in rows}
+    assert by_id[arrived["id"]]["assigned_count"] == 30
+    assert by_id[arrived["id"]]["arrived"] is True
+    assert by_id[waiting["id"]]["assigned_count"] == 50
+    assert by_id[waiting["id"]]["arrived"] is False
