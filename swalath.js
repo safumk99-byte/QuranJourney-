@@ -91,7 +91,7 @@ $('startCounting').addEventListener('click',async()=>{
    savedModes.add(mode);msg('This register has already been saved for the selected date. Check the student records.',true);return;
   }
   countingStarted=true;lockSessionControls(true);
-  $('startCounting').disabled=true;$('startCounting').textContent='Counting Started';$('countingStatus').textContent='Counting in progress';$('countingHelp').textContent='Counts update every minute. Set Present to freeze a student's total, or Absent to exclude them.';$('timedSession').classList.add('is-counting');$('registerStartLabel').textContent=startTime();
+  $('startCounting').disabled=true;$('startCounting').textContent='Counting Started';$('countingStatus').textContent='Counting in progress';$('countingHelp').textContent='Counts update every minute. Set Present to freeze a student\'s total, or Absent to exclude them.';$('timedSession').classList.add('is-counting');$('registerStartLabel').textContent=startTime();
   $('saveSession').disabled=false;document.querySelectorAll('#sessionRows .attendance-status').forEach(c=>c.disabled=false);
   updateRows();stopTimer();countingTimer=setInterval(updateRows,1000);
  }catch(e){$('startCounting').disabled=false;msg('Could not verify the daily register: '+e.message,true)}
