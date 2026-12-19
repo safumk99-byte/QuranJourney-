@@ -14,6 +14,8 @@ on:
       - scripts/build-quran-data.cjs
       - exam.js
       - sw.js
+      - swalath.js
+      - swalath.html
       - scripts/test-exam-quran-links.cjs
       - scripts/test-quran-reader.cjs
       - .github/workflows/build-quran-data.yml
@@ -56,6 +58,8 @@ jobs:
         run: node --check exam.js
       - name: Check service worker JavaScript syntax
         run: node --check sw.js
+      - name: Check Swalath JavaScript syntax
+        run: node --check swalath.js
       - name: Test Exam Zone Quran ayah links
         run: node scripts/test-exam-quran-links.cjs
       - name: Verify official Madani 1405 page images and ayah coordinates
