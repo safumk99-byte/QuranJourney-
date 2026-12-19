@@ -97,7 +97,7 @@ $('saveSession').addEventListener('click',async()=>{
  $('saveSession').disabled=true;
  try{
   await A.api('/swalath/session',{method:'POST',body:JSON.stringify({category:mode,class_name:$('className').value,record_date:$('sessionDate').value,students:list})});
-  sessionSaved=true;savedModes.add(mode);stopTimer();lockSessionControls(true);document.querySelectorAll('#sessionRows .arrived').forEach(c=>c.disabled=true);
+  sessionSaved=true;countingStarted=false;savedModes.add(mode);stopTimer();lockSessionControls(true);document.querySelectorAll('#sessionRows .arrived').forEach(c=>c.disabled=true);
   $('countingStatus').textContent='Register saved';await loadRecords();msg('Swalath register saved for '+list.length+' students.');
  }catch(e){$('saveSession').disabled=false;msg(e.message,true)}
 });
