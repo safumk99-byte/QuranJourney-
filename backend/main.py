@@ -2281,6 +2281,7 @@ def _swalath_common_counter_snapshot(db: Session):
         .join(Student, Student.id == SwalathRecord.student_id)
         .where(Student.is_active.is_(True))
         .order_by(Student.name, SwalathRecord.record_date, SwalathRecord.id)
+        .with_for_update()
     ).all()
     per_student = {}
     for record, student_name in rows:
