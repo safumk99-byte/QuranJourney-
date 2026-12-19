@@ -169,3 +169,31 @@ def test_swalath_session_rejects_duplicate_even_when_nothing_was_recited(client)
     record = client.get("/swalath/records?category=class_late", headers=headers).json()[0]
     assert record["arrival_time"] == "06:20"
     assert record["assigned_count"] == 50
+
+
+
+def test_swalath_absent_students_are_excluded_from_class_late_and_tasbeeh(client):
+    headers = login(client)
+    present = create_student(client, headers, "SWL-010", "Present Student")
+    absent = create_student(client, headers, "SWL-011", "Absent Student")
+    client.put("/swalath/settings", headers=headers, json={
+        "class_name": "Morning Class", "class_late_time": "06:15", "tasbeeh_time": "06:30"
+    })
+
+    for category, arrival in (("class_late", "06:20"), ("tasbeeh", "06:35")):
+        response = client.post("/swalath/session", headers=headers, json={
+            "category": category, "class_name": "Morning Class", "record_date": "2026-12-20",
+            "students": [
+                {"student_id": present["id"], "present": True, "arrival_time": arrival},
+                {"student_id": absent["id"], "present": False, "absent": True, "arrival_time": arrival},
+            ],
+        })
+        assert response.status_code == 200, response.text
+        rows = client.get(f"/swalath/records?category={category}", headers=headers).json()
+        by_id = {row["student_id"]: row for row in rows}
+        assert by_id[present["id"]]["assigned_count"] == 50
+        assert by_id[present["id"]]["absent"] is False
+        assert by_id[absent["id"]]["assigned_count"] == 0
+        assert by_id[absent["id"]]["late_minutes"] == 0
+        assert by_id[absent["id"]]["arrived"] is False
+        assert by_id[absent["id"]]["absent"] is True

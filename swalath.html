@@ -28,8 +28,8 @@
     <div class="swalath-guide-title"><span class="swalath-step">?</span><div><strong>How to use this page</strong><small>Three simple steps for timed registers</small></div></div>
     <div class="swalath-guide-steps">
       <div><span>1</span><p><strong>Set the class time</strong><small>Choose the class and save its start times.</small></p></div>
-      <div><span>2</span><p><strong>Start counting</strong><small>Tick each student when they arrive. Their count freezes.</small></p></div>
-      <div><span>3</span><p><strong>Save the register</strong><small>Unticked students are saved as not arrived, with the count up to save time.</small></p></div>
+      <div><span>2</span><p><strong>Start counting</strong><small>Set each student as Present or Absent. Absent students are excluded.</small></p></div>
+      <div><span>3</span><p><strong>Save the register</strong><small>Not marked students continue counting until saved; Absent students are excluded.</small></p></div>
     </div>
   </section>
 
@@ -67,7 +67,7 @@
       <button class="swalath-tab" data-mode="jamaah" type="button"><span>03</span>Jama'ah</button>
     </div>
     <div id="timedSession" class="swalath-timed-session">
-      <div class="swalath-register-explainer"><strong id="sessionHeading">Class Late</strong><p>Every full minute after the saved start time adds <b>10 Swalath</b>. Tick a student when they arrive to freeze their count. <span class="swalath-example">Example: 06:15 start → 06:17 = 20 Swalath; 06:20 = 50 Swalath.</span></p></div>
+      <div class="swalath-register-explainer"><strong id="sessionHeading">Class Late</strong><p>Every full minute after the saved start time adds <b>10 Swalath</b>. Choose Present to freeze a student's count, or Absent to exclude them. <span class="swalath-example">Example: 06:15 start → 06:17 = 20 Swalath; 06:20 = 50 Swalath.</span></p></div>
       <div class="swalath-counter-bar">
         <div><span class="swalath-status-dot"></span><strong id="countingStatus" aria-live="polite">Not started</strong><small id="countingHelp">The live counter has not started yet.</small></div>
         <button class="btn primary" id="startCounting" type="button">Start counting</button>
@@ -75,11 +75,11 @@
       <div class="swalath-register-meta"><span>Class: <strong id="registerClassLabel">—</strong></span><span>Start time: <strong id="registerStartLabel">—</strong></span><span>Students: <strong id="registerStudentCount">0</strong></span></div>
       <div class="swalath-table-wrap">
         <table class="data-table swalath-session-table">
-          <thead><tr><th>Student</th><th>Arrived?</th><th>Arrival time</th><th>Late minutes</th></tr></thead>
+          <thead><tr><th>Student</th><th>Attendance</th><th>Arrival time</th><th>Late minutes</th></tr></thead>
           <tbody id="sessionRows"></tbody>
         </table>
       </div>
-      <div class="swalath-save-row"><p>Review the arrival ticks before saving. Each daily register can be saved only once.</p><button class="btn primary" id="saveSession" type="button" disabled>Save daily register</button></div>
+      <div class="swalath-save-row"><p>Mark Present, Absent or leave Not marked. Not marked students count until the register is saved; Absent students are excluded. Each daily register can be saved only once.</p><button class="btn primary" id="saveSession" type="button" disabled>Save daily register</button></div>
     </div>
     <div id="jamaahSession" class="swalath-jamaah-session" hidden>
       <div class="swalath-register-explainer"><strong>Jama'ah · Manual entry</strong><p>Choose a student and enter the number of Masbooq rak'ahs. Each rak'ah adds <b>50 Swalath</b>.</p></div>

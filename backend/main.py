@@ -144,6 +144,7 @@ class SwalathRecord(Base):
     arrival_time: Mapped[str | None] = mapped_column(String(5), nullable=True)
     late_minutes: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     arrived: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    absent: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     jamaah_rakats: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
@@ -563,7 +564,14 @@ class SwalathSettingInput(BaseModel):
 class SwalathSessionStudent(BaseModel):
     student_id: int = Field(gt=0)
     present: bool = True
+    absent: bool = False
     arrival_time: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+
+    @model_validator(mode="after")
+    def validate_swalath_attendance(self):
+        if self.absent and self.present:
+            raise ValueError("An absent student cannot also be marked present")
+        return self
 
 
 class SwalathSessionInput(BaseModel):
@@ -1366,6 +1374,8 @@ def startup() -> None:
             conn.execute(sql_text("ALTER TABLE swalath_records ADD COLUMN arrived BOOLEAN NOT NULL DEFAULT TRUE"))
         if "jamaah_rakats" not in swalath_columns:
             conn.execute(sql_text("ALTER TABLE swalath_records ADD COLUMN jamaah_rakats INTEGER NULL"))
+        if "absent" not in swalath_columns:
+            conn.execute(sql_text("ALTER TABLE swalath_records ADD COLUMN absent BOOLEAN NOT NULL DEFAULT FALSE"))
     # Additive auth-version migration for existing accounts.
     from sqlalchemy import inspect
     if "auth_token_version" not in {c["name"] for c in inspect(engine).get_columns("users")}:
@@ -2148,17 +2158,24 @@ def save_swalath_session(data: SwalathSessionInput, user: User = Depends(require
     for student in students:
         item = by_id[student.id]
         arrival = item.arrival_time
-        arrival_minutes = int(arrival[:2]) * 60 + int(arrival[3:])
-        late = max(0, arrival_minutes - start_minutes)
-        assigned = late * 10
+        if item.absent:
+            late = 0
+            assigned = 0
+            saved_arrival = None
+        else:
+            arrival_minutes = int(arrival[:2]) * 60 + int(arrival[3:])
+            late = max(0, arrival_minutes - start_minutes)
+            assigned = late * 10
+            saved_arrival = arrival if item.present else None
         row = SwalathRecord(
             student_id=student.id,
             category=data.category,
             record_date=data.record_date,
-            description="Late arrival" if data.category == "class_late" else "Late for Tasbeeh",
-            arrival_time=arrival,
+            description=("Absent" if item.absent else ("Late arrival" if data.category == "class_late" else "Late for Tasbeeh")),
+            arrival_time=saved_arrival,
             late_minutes=late,
-            arrived=item.present,
+            arrived=item.present and not item.absent,
+            absent=item.absent,
             assigned_count=assigned,
         )
         db.add(row)
@@ -2186,7 +2203,7 @@ def list_swalath_records(student_id: int | None = Query(default=None, gt=0), cat
              "category": r.category, "record_date": r.record_date.isoformat(), "description": r.description,
              "assigned_count": r.assigned_count, "recited_count": r.recited_count,
              "remaining_count": max(0, r.assigned_count-r.recited_count), "arrival_time": r.arrival_time,
-             "late_minutes": r.late_minutes, "arrived": r.arrived, "jamaah_rakats": r.jamaah_rakats,
+             "late_minutes": r.late_minutes, "arrived": r.arrived, "absent": r.absent, "jamaah_rakats": r.jamaah_rakats,
              "recitation_history": history_by_record.get(r.id, [])} for r in rows]
 
 
