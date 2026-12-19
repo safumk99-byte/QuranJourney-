@@ -68,7 +68,8 @@ $('tasbeehTime').addEventListener('input',updateSettingsValidity);
 $('sessionRows').addEventListener('change',e=>{
  if(!e.target.classList.contains('arrived'))return;
  const tr=e.target.closest('tr');
- if(e.target.checked){const arrival=timeNow();tr.dataset.arrivalTime=arrival;tr.querySelector('.arrival').textContent=arrival;e.target.disabled=true}
+ if(e.target.checked){const arrival=timeNow();tr.dataset.arrivalTime=arrival;tr.querySelector('.arrival').textContent=arrival}
+ else{delete tr.dataset.arrivalTime;tr.querySelector('.arrival').textContent='—'}
  updateRows();
 });
 $('startCounting').addEventListener('click',async()=>{
@@ -109,7 +110,20 @@ $('saveSession').addEventListener('click',async()=>{
   await A.api('/swalath/session',{method:'POST',body:JSON.stringify({category:mode,class_name:$('className').value,record_date:$('sessionDate').value,students:list})});
   sessionSaved=true;countingStarted=false;savedModes.add(mode);stopTimer();lockSessionControls(true);$('sessionDate').disabled=false;document.querySelectorAll('[data-mode]').forEach(b=>b.disabled=false);document.querySelectorAll('#sessionRows .arrived').forEach(c=>c.disabled=true);
   $('countingStatus').textContent='Register saved';await loadRecords();msg('Swalath register saved for '+list.length+' students.');
- }catch(e){$('saveSession').disabled=false;msg(e.message,true)}
+ }catch(e){
+  try{
+   const prior=await A.api('/swalath/records?category='+encodeURIComponent(mode));
+   const ids=new Set(students.filter(s=>s.class_name===$('className').value).map(s=>s.id));
+   if(prior.some(r=>r.record_date===$('sessionDate').value&&ids.has(r.student_id))){
+    sessionSaved=true;countingStarted=false;savedModes.add(mode);stopTimer();lockSessionControls(true);
+    $('sessionDate').disabled=false;document.querySelectorAll('[data-mode]').forEach(b=>b.disabled=false);
+    document.querySelectorAll('#sessionRows .arrived').forEach(c=>c.disabled=true);
+    $('startCounting').disabled=true;$('countingStatus').textContent='Register already saved';
+    await loadRecords();msg('The register is already saved for this date. Existing student records have been loaded.');return;
+   }
+  }catch(checkError){}
+  $('saveSession').disabled=false;msg(e.message,true);
+ }
 });
 $('rakaat').addEventListener('input',()=>{$('jamaahTotal').textContent=(Math.max(0,Math.min(4,Number($('rakaat').value)||0))*50).toLocaleString('en-IN')});
 $('saveJamaah').addEventListener('click',async()=>{
