@@ -595,7 +595,7 @@ class SwalathRecordInput(BaseModel):
     recited_count: int = Field(default=0, ge=0, le=0)
     arrival_time: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
     late_minutes: int = Field(default=0, ge=0, le=1440)
-    jamaah_rakats: int | None = Field(default=None, ge=1, le=20)
+    jamaah_rakats: int | None = Field(default=None, ge=1, le=4)
 
     @model_validator(mode="after")
     def validate_swalath_record(self):
