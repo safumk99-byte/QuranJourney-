@@ -57,7 +57,7 @@ async function loadRecords(){
  $('recordRows').innerHTML=records.map(r=>{
   const history=(r.recitation_history||[]).map(x=>esc(x.count)+' on '+esc(x.recited_at)).join('<br>')||'—';
   return '<tr><td>'+esc(r.record_date)+'</td><td>'+esc(r.student_name)+'</td><td>'+esc(r.category.replace('_',' '))+'</td><td>'+r.assigned_count.toLocaleString('en-IN')+'</td><td>'+r.recited_count.toLocaleString('en-IN')+'</td><td><strong>'+r.remaining_count.toLocaleString('en-IN')+'</strong></td><td>'+(r.category==='class_late'||r.category==='tasbeeh'?(r.arrived?'Arrived':'Not yet arrived'):'—')+'</td><td>'+history+'</td><td><button class="mini-btn" data-recite="'+r.id+'">Mark recited</button> <button class="mini-btn" data-edit="'+r.id+'">Edit</button> <button class="mini-btn" data-delete="'+r.id+'">Delete</button></td></tr>';
- }).join('')||'<tr><td colspan="8">No Swalath records found.</td></tr>';
+ }).join('')||'<tr><td colspan="9">No Swalath records found.</td></tr>';
 }
 async function refresh(){students=await A.api('/students');fillStudents();await loadSettings();await loadRecords()}
 $('className').addEventListener('change',async()=>{if(countingStarted||sessionSaved)return;savedTimes=null;savedModes.clear();renderSession();await loadSettings()});
