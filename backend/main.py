@@ -2313,15 +2313,8 @@ def get_swalath_common_counter(user: User = Depends(require_teacher), db: Sessio
     target = sum(item["assigned_count"] for item in students)
     recited = sum(item["recited_count"] for item in students)
     remaining = sum(item["remaining_count"] for item in students)
-    state = db.scalar(select(SwalathCommonCounterState).where(SwalathCommonCounterState.id == 1).with_for_update())
-    if state is None:
-        state = SwalathCommonCounterState(id=1, target_count=target, recited_count=recited)
-        db.add(state)
-        db.commit()
-    elif state.target_count != target or state.recited_count != recited:
-        state.target_count = target
-        state.recited_count = recited
-        db.commit()
+    # This is a read-only snapshot. The write endpoint owns the state-row lock;
+    # avoiding a state lock here keeps a consistent lock order under concurrency.
     return {
         "target_count": target,
         "recited_count": recited,
