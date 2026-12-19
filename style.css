@@ -1243,3 +1243,7 @@ img{max-width:100%}
  :root[data-theme="dark"] .swalath-page .swalath-session-table tbody td:not(:first-child)::before{color:#a7b9ad}
  :root[data-theme="dark"] .swalath-timed-session.is-saved .swalath-counter-bar{background:#1d2b38;border-color:#3b5368}
 }
+
+
+.swalath-example{display:block;margin-top:7px;color:#0b654d;font-size:11px;font-weight:700}
+:root[data-theme="dark"] .swalath-example{color:#a7e3bd}
