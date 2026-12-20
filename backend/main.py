@@ -243,6 +243,19 @@ class TargetResumeInput(BaseModel):
     resume_date: date | None = None
 
 
+class TargetBulkResumeInput(BaseModel):
+    class_name: str = Field(min_length=1, max_length=100)
+    resume_date: date | None = None
+
+    @field_validator("class_name")
+    @classmethod
+    def clean_bulk_resume_class(cls, value):
+        value = value.strip()
+        if not value:
+            raise ValueError("A class is required")
+        return value
+
+
 class CalendarHolidayInput(BaseModel):
     holiday_date: date
     reason: str | None = Field(default=None, max_length=240)
@@ -2808,6 +2821,86 @@ def pause_class_targets(data: TargetBulkPauseInput, user: User = Depends(require
     db.add_all(rows)
     db.commit()
     return {"class_name": data.class_name, "paused_count": len(rows), "except_count": len(except_ids), "except_student_ids": sorted(except_ids), "start_date": start_date.isoformat(), "reason": data.reason, "paused_students": [{"student_id": student.id, "student_name": student.name} for student in targets]}
+
+
+@app.post("/targets/classes/pause-all")
+def pause_all_class_targets(data: TargetBulkPauseInput, user: User = Depends(require_teacher), db: Session = Depends(get_db)):
+    today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
+    start_date = data.start_date or today
+    if start_date > today:
+        raise HTTPException(status_code=422, detail="Pause start date cannot be in the future")
+    students = db.scalars(select(Student).where(
+        Student.is_active.is_(True),
+        (Student.class_name.is_(None) if data.class_name == "Unassigned class" else Student.class_name == data.class_name),
+    ).order_by(Student.id)).all()
+    if not students:
+        raise HTTPException(status_code=404, detail="No active students found in the selected class")
+    allowed = allowed_student_ids(user, db)
+    if allowed is not None and not {student.id for student in students}.issubset(allowed):
+        raise HTTPException(status_code=403, detail="You do not have access to every student in this class")
+    student_ids = [student.id for student in students]
+    conflicts = db.scalars(select(TargetPause).where(
+        TargetPause.student_id.in_(student_ids),
+        TargetPause.start_date <= today,
+        or_(TargetPause.end_date.is_(None), TargetPause.end_date >= start_date),
+    )).all()
+    conflict_ids = {row.student_id for row in conflicts}
+    targets = [student for student in students if student.id not in conflict_ids]
+    rows = [TargetPause(student_id=student.id, start_date=start_date, reason=data.reason) for student in targets]
+    if rows:
+        db.add_all(rows)
+        db.commit()
+    return {
+        "class_name": data.class_name,
+        "paused_count": len(rows),
+        "skipped_count": len(conflict_ids),
+        "start_date": start_date.isoformat(),
+        "reason": data.reason,
+        "paused_students": [{"student_id": student.id, "student_name": student.name} for student in targets],
+        "skipped_students": [{"student_id": student.id, "student_name": student.name} for student in students if student.id in conflict_ids],
+    }
+
+
+@app.post("/targets/classes/resume-all")
+def resume_all_class_targets(data: TargetBulkResumeInput, user: User = Depends(require_teacher), db: Session = Depends(get_db)):
+    today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
+    resume_date = data.resume_date or today
+    if resume_date > today:
+        raise HTTPException(status_code=422, detail="Resume date cannot be in the future")
+    students = db.scalars(select(Student).where(
+        Student.is_active.is_(True),
+        (Student.class_name.is_(None) if data.class_name == "Unassigned class" else Student.class_name == data.class_name),
+    ).order_by(Student.id)).all()
+    if not students:
+        raise HTTPException(status_code=404, detail="No active students found in the selected class")
+    allowed = allowed_student_ids(user, db)
+    if allowed is not None and not {student.id for student in students}.issubset(allowed):
+        raise HTTPException(status_code=403, detail="You do not have access to every student in this class")
+    student_ids = [student.id for student in students]
+    active_rows = db.scalars(select(TargetPause).where(
+        TargetPause.student_id.in_(student_ids),
+        TargetPause.end_date.is_(None),
+    ).order_by(TargetPause.student_id, TargetPause.start_date.desc())).all()
+    student_by_id = {student.id: student for student in students}
+    resumed, skipped = [], []
+    for row in active_rows:
+        student = student_by_id[row.student_id]
+        if resume_date <= row.start_date:
+            skipped.append({"student_id": student.id, "student_name": student.name, "reason": "Pause started today; choose a later resume date"})
+            continue
+        row.end_date = resume_date - timedelta(days=1)
+        row.updated_at = datetime.now(timezone.utc)
+        resumed.append({"student_id": student.id, "student_name": student.name})
+    if resumed:
+        db.commit()
+    return {
+        "class_name": data.class_name,
+        "resumed_count": len(resumed),
+        "skipped_count": len(skipped),
+        "resume_date": resume_date.isoformat(),
+        "resumed_students": resumed,
+        "skipped_students": skipped,
+    }
 
 
 @app.post("/targets/students/{student_id}/pause")
