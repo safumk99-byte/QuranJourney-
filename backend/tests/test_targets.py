@@ -191,3 +191,63 @@ def test_class_target_pause_rejects_except_student_from_another_class(client):
         "class_name": "Hifz A", "except_student_ids": [other_id], "reason": "Class break"
     })
     assert response.status_code == 422
+
+
+
+def test_pause_all_targets_pauses_every_active_class_student_and_skips_existing_pause(client):
+    token = client.post("/auth/login", json={"login_id": "test_teacher", "password": "Test-Teacher-Password-123!"}).json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+    today = main.datetime.now(main.ZoneInfo("Asia/Kolkata")).date()
+    with main.SessionLocal() as db:
+        first = _student(db)
+        second = main.Student(student_code="TARGET-PAUSE-ALL-002", name="Second Student", class_name="Hifz A", total_pages=604, completed_pages=0, journey_start_date=date(2026, 11, 1))
+        third = main.Student(student_code="TARGET-PAUSE-ALL-003", name="Already Paused Student", class_name="Hifz A", total_pages=604, completed_pages=0, journey_start_date=date(2026, 11, 1))
+        db.add_all([second, third])
+        db.flush()
+        db.add(main.TargetPause(student_id=third.id, start_date=today - main.timedelta(days=2), reason="Existing pause"))
+        db.commit()
+        first_id, second_id, third_id = first.id, second.id, third.id
+
+    response = client.post("/targets/classes/pause-all", headers=headers, json={
+        "class_name": "Hifz A", "start_date": today.isoformat(), "reason": "Whole class break"
+    })
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["paused_count"] == 2
+    assert payload["skipped_count"] == 1
+    with main.SessionLocal() as db:
+        active_ids = {row.student_id for row in db.query(main.TargetPause).filter(main.TargetPause.end_date.is_(None)).all()}
+        assert active_ids == {first_id, second_id, third_id}
+
+
+def test_resume_all_targets_resumes_class_pauses_and_skips_same_day_start(client):
+    token = client.post("/auth/login", json={"login_id": "test_teacher", "password": "Test-Teacher-Password-123!"}).json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+    today = main.datetime.now(main.ZoneInfo("Asia/Kolkata")).date()
+    with main.SessionLocal() as db:
+        first = _student(db)
+        second = main.Student(student_code="TARGET-RESUME-ALL-002", name="Second Student", class_name="Hifz A", total_pages=604, completed_pages=0, journey_start_date=date(2026, 11, 1))
+        third = main.Student(student_code="TARGET-RESUME-ALL-003", name="Started Today Student", class_name="Hifz A", total_pages=604, completed_pages=0, journey_start_date=date(2026, 11, 1))
+        db.add_all([second, third])
+        db.flush()
+        db.add_all([
+            main.TargetPause(student_id=first.id, start_date=today - main.timedelta(days=3), reason="Class break"),
+            main.TargetPause(student_id=second.id, start_date=today - main.timedelta(days=1), reason="Class break"),
+            main.TargetPause(student_id=third.id, start_date=today, reason="Started today"),
+        ])
+        db.commit()
+        first_id, second_id, third_id = first.id, second.id, third.id
+
+    response = client.post("/targets/classes/resume-all", headers=headers, json={
+        "class_name": "Hifz A", "resume_date": today.isoformat()
+    })
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["resumed_count"] == 2
+    assert payload["skipped_count"] == 1
+    with main.SessionLocal() as db:
+        rows = db.query(main.TargetPause).all()
+        by_student = {row.student_id: row for row in rows}
+        assert by_student[first_id].end_date == today - main.timedelta(days=1)
+        assert by_student[second_id].end_date == today - main.timedelta(days=1)
+        assert by_student[third_id].end_date is None
