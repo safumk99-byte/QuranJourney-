@@ -261,3 +261,68 @@ def test_swalath_common_counter_minus_one_reverses_latest_shared_count(client):
 
     zero = client.post("/swalath/common-counter/count", headers=headers, json={"count": -3})
     assert zero.status_code == 422
+
+def test_swalath_common_counter_undo_does_not_restore_student_completed_before_latest_tick(client):
+    headers = login(client)
+    one = create_student(client, headers, "SWL-032", "Long Target")
+    two = create_student(client, headers, "Short Target")
+    for student, amount in ((one, 5), (two, 2)):
+        created = client.post("/swalath/records", headers=headers, json={
+            "student_id": student["id"], "category": "manual", "record_date": "2026-12-20",
+            "description": "Completion undo test", "assigned_count": amount, "recited_count": 0,
+        })
+        assert created.status_code == 201, created.text
+
+    first_ticks = client.post("/swalath/common-counter/count", headers=headers, json={"count": 2})
+    assert first_ticks.status_code == 200, first_ticks.text
+    by_name = {s["student_name"]: s for s in first_ticks.json()["students"]}
+    assert by_name["Short Target"]["completed"] is True
+    assert by_name["Long Target"]["remaining_count"] == 3
+
+    later_tick = client.post("/swalath/common-counter/count", headers=headers, json={"count": 1})
+    assert later_tick.status_code == 200, later_tick.text
+    by_name = {s["student_name"]: s for s in later_tick.json()["students"]}
+    assert by_name["Short Target"]["completed"] is True
+    assert by_name["Long Target"]["remaining_count"] == 2
+
+    undone = client.post("/swalath/common-counter/count", headers=headers, json={"count": -1})
+    assert undone.status_code == 200, undone.text
+    by_name = {s["student_name"]: s for s in undone.json()["students"]}
+    assert by_name["Short Target"]["remaining_count"] == 0
+    assert by_name["Short Target"]["completed"] is True
+    assert by_name["Long Target"]["remaining_count"] == 3
+    assert undone.json()["remaining_count"] == 3
+    assert undone.json()["recited_count"] == 4
+
+
+def test_swalath_common_counter_includes_targets_added_mid_session(client):
+    headers = login(client)
+    one = create_student(client, headers, "SWL-033", "Existing Target")
+    two = create_student(client, headers, "SWL-034", "New Target")
+    created = client.post("/swalath/records", headers=headers, json={
+        "student_id": one["id"], "category": "manual", "record_date": "2026-12-20",
+        "description": "Initial target", "assigned_count": 5, "recited_count": 0,
+    })
+    assert created.status_code == 201, created.text
+    started = client.post("/swalath/common-counter/count", headers=headers, json={"count": 2})
+    assert started.status_code == 200, started.text
+    assert started.json()["remaining_count"] == 3
+
+    added = client.post("/swalath/records", headers=headers, json={
+        "student_id": two["id"], "category": "manual", "record_date": "2026-12-20",
+        "description": "Added during shared session", "assigned_count": 4, "recited_count": 0,
+    })
+    assert added.status_code == 201, added.text
+    refreshed = client.get("/swalath/common-counter", headers=headers)
+    assert refreshed.status_code == 200, refreshed.text
+    assert refreshed.json()["remaining_count"] == 7
+    by_name = {s["student_name"]: s for s in refreshed.json()["students"]}
+    assert by_name["Existing Target"]["remaining_count"] == 3
+    assert by_name["New Target"]["remaining_count"] == 4
+
+    next_tick = client.post("/swalath/common-counter/count", headers=headers, json={"count": 1})
+    assert next_tick.status_code == 200, next_tick.text
+    by_name = {s["student_name"]: s for s in next_tick.json()["students"]}
+    assert by_name["Existing Target"]["remaining_count"] == 2
+    assert by_name["New Target"]["remaining_count"] == 3
+    assert next_tick.json()["remaining_count"] == 5
