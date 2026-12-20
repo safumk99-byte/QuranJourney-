@@ -24,6 +24,35 @@ function renderBulkExceptOptions(){
  $('targetPauseExcept').innerHTML=members.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.name)+'</option>').join('');
  [...$('targetPauseExcept').options].forEach(o=>o.selected=selected.has(o.value));
  $('pauseClassExcept').disabled=!className||members.length===0||controlBusy;
+ $('pauseAllTargets').disabled=!className||members.length===0||controlBusy;
+ $('resumeAllTargets').disabled=!className||members.length===0||controlBusy;
+}
+async function bulkClassTargetAction(action){
+ if(controlBusy)return;
+ const className=$('targetPauseClass').value;
+ const reason=$('targetBulkPauseReason').value.trim();
+ if(!className){setPauseMessage('Select a class first.',true);return}
+ if(action==='pause'&&!reason){setPauseMessage('Enter a reason before pausing all targets.',true);return}
+ const members=students.filter(s=>String(s.class_name||'Unassigned class').trim()===className);
+ if(!members.length){setPauseMessage('No students found in this class.',true);return}
+ const label=action==='pause'?'Pause targets for all '+members.length+' students in '+className+'?':'Resume all currently paused targets in '+className+'?';
+ if(!window.confirm(label))return;
+ controlBusy=true;renderPauseControls();setPauseMessage(action==='pause'?'Pausing all class targets…':'Resuming all class targets…');
+ try{
+  const endpoint=action==='pause'?'/targets/classes/pause-all':'/targets/classes/resume-all';
+  const payload=action==='pause'
+   ?{class_name:className,except_student_ids:[],start_date:$('targetPauseDate').value||null,reason}
+   :{class_name:className,resume_date:$('targetPauseDate').value||null};
+  const result=await auth.api(endpoint,{method:'POST',body:JSON.stringify(payload)});
+  await Promise.all([loadPauseControls(),load()]);
+  if(action==='pause'){
+   $('targetBulkPauseReason').value='';
+   setPauseMessage('Paused '+result.paused_count+' student(s) in '+className+'. '+result.skipped_count+' already paused or overlapping student(s) skipped.');
+  }else{
+   setPauseMessage('Resumed '+result.resumed_count+' student(s) in '+className+'. '+result.skipped_count+' student(s) skipped because the selected resume date is not after their pause start date.');
+  }
+ }catch(error){setPauseMessage(error?.message||'Could not update class target schedules. Please try again.',true)}
+ finally{controlBusy=false;renderPauseControls();renderBulkExceptOptions()}
 }
 async function pauseClassExceptSelected(){
  if(controlBusy)return;
@@ -78,5 +107,5 @@ async function changeTargetPause(action){
 }
 function render(){const q=$('targetSearch').value.trim().toLocaleLowerCase(),className=$('targetClass').value;const byId=new Map(summaries.map(item=>[String(item.student_id),item]));const visible=students.filter(s=>(!q||String(s.name||'').toLocaleLowerCase().includes(q))&&(!className||String(s.class_name||'Unassigned class').trim()===className)).sort((a,b)=>String(a.class_name||'').localeCompare(String(b.class_name||''))||String(a.name||'').localeCompare(String(b.name||'')));$('targetCount').textContent=visible.length+' / '+students.length+' students';$('targetsRows').innerHTML=visible.map(s=>{const data=byId.get(String(s.id)),weekly=data?.weekly,monthly=data?.monthly;return '<tr><td class="target-student-cell"><strong>'+esc(s.name)+'</strong><small>'+esc(s.class_name||'Unassigned class')+'</small></td><td colspan="2" class="target-progress-cell"><div class="target-progress-grid">'+targetProgressCard(weekly,'Weekly Target','week')+targetProgressCard(monthly,'Monthly Target','month')+'</div></td></tr>'}).join('');$('targetsTableWrap').hidden=visible.length===0;$('targetsEmpty').hidden=visible.length!==0}
 async function load(){if(busy)return;busy=true;$('refreshTargets').disabled=true;$('refreshTargets').textContent='Loading…';setMessage('Loading student targets…');$('targetsTableWrap').hidden=true;$('targetsEmpty').hidden=true;try{const [studentRows,targetRows]=await Promise.all([auth.api('/students'),auth.api('/targets/summary')]);students=Array.isArray(studentRows)?studentRows:[];summaries=Array.isArray(targetRows)?targetRows:[];populateClasses();const sample=summaries[0];$('weeklyPeriod').textContent=sample?.weekly?periodLabel(sample.weekly):'Current week';$('monthlyPeriod').textContent=sample?.monthly?periodLabel(sample.monthly):'Current month';setMessage('');render()}catch(error){setMessage('Could not load targets. '+(error?.message||'Please try again.'),true);$('targetCount').textContent='Unavailable'}finally{busy=false;$('refreshTargets').disabled=false;$('refreshTargets').textContent='↻ Refresh'}}
-$('targetSearch').addEventListener('input',render);$('targetClass').addEventListener('change',render);$('refreshTargets').addEventListener('click',load);$('targetControlStudent').addEventListener('change',renderPauseControls);$('targetPauseClass').addEventListener('change',renderBulkExceptOptions);$('pauseClassExcept').addEventListener('click',pauseClassExceptSelected);$('pauseStudentTarget').addEventListener('click',()=>changeTargetPause('pause'));$('resumeStudentTarget').addEventListener('click',()=>changeTargetPause('resume'));$('targetPauseDate').value=new Date().toLocaleDateString('en-CA');loadPauseControls().catch(error=>setPauseMessage(error?.message||'Could not load pause history.',true));load();
+$('targetSearch').addEventListener('input',render);$('targetClass').addEventListener('change',render);$('refreshTargets').addEventListener('click',load);$('targetControlStudent').addEventListener('change',renderPauseControls);$('targetPauseClass').addEventListener('change',renderBulkExceptOptions);$('pauseClassExcept').addEventListener('click',pauseClassExceptSelected);$('pauseAllTargets').addEventListener('click',()=>bulkClassTargetAction('pause'));$('resumeAllTargets').addEventListener('click',()=>bulkClassTargetAction('resume'));$('pauseStudentTarget').addEventListener('click',()=>changeTargetPause('pause'));$('resumeStudentTarget').addEventListener('click',()=>changeTargetPause('resume'));$('targetPauseDate').value=new Date().toLocaleDateString('en-CA');loadPauseControls().catch(error=>setPauseMessage(error?.message||'Could not load pause history.',true));load();
 })();
