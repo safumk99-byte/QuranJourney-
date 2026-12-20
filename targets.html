@@ -37,17 +37,17 @@ if(window.QuranJourneyAuth.requireRole(['teacher'])) document.documentElement.st
     <div class="targets-panel-head"><div><div class="eyebrow green">INDIVIDUAL TARGET SCHEDULE</div><h2 id="targetControlTitle">Pause / Resume Student Target</h2></div><span class="count" id="targetControlStatus">Select a student</span></div>
     <div class="target-control-grid">
       <label>Student<select id="targetControlStudent"><option value="">Select student</option></select></label>
-      <label>Pause start date<input id="targetPauseDate" type="date"></label>
+      <label>Pause start / Resume date<input id="targetPauseDate" type="date"></label>
       <label class="target-pause-reason">Reason<input id="targetPauseReason" type="text" maxlength="240" placeholder="e.g. Extended class break"></label>
       <div class="target-control-actions"><button id="pauseStudentTarget" class="btn primary" type="button" disabled>Pause Target</button><button id="resumeStudentTarget" class="btn secondary" type="button" disabled>Resume Target</button></div>
     </div>
   <div class="target-control-grid" aria-label="Class target pause with exceptions">
-    <label>Pause entire class<select id="targetPauseClass"><option value="">Select class</option></select></label>
+    <label>Class for bulk actions<select id="targetPauseClass"><option value="">Select class</option></select></label>
     <label>Except students <select id="targetPauseExcept" multiple size="4"></select><small>Select students who should remain active. Use Ctrl / Command to select multiple.</small></label>
-    <label>Class pause reason<input id="targetBulkPauseReason" type="text" maxlength="240" placeholder="e.g. Class break"></label>
+    <label>Pause reason<input id="targetBulkPauseReason" type="text" maxlength="240" placeholder="e.g. Class break"></label>
     <div class="target-control-actions"><button id="pauseAllTargets" class="btn primary" type="button" disabled>Pause All</button><button id="resumeAllTargets" class="btn secondary" type="button" disabled>Resume All</button><button id="pauseClassExcept" class="btn secondary" type="button" disabled>Pause Except Selected</button></div>
   </div>
-    <p class="target-control-note">Only the selected student's weekly and monthly target schedule is paused. Completed pages and carry-forward are preserved. Paused dates are excluded from target working days.</p>
+    <p class="target-control-note">Individual and class-wide pauses preserve completed pages and carry-forward. Paused dates are excluded from target working days. Pause All skips students already paused; Resume All resumes eligible active pauses.</p>
     <div id="targetPauseMessage" class="targets-message" role="status" aria-live="polite"></div>
     <div class="target-history-wrap"><h3>Pause History</h3><div id="targetPauseHistory" class="target-history"><p class="note">Select a student to view history.</p></div></div>
   </section>
