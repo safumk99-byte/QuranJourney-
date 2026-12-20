@@ -2320,7 +2320,8 @@ def _swalath_common_counter_snapshot(db: Session):
 @app.get("/swalath/common-counter")
 def get_swalath_common_counter(user: User = Depends(require_teacher), db: Session = Depends(get_db)):
     rows, students = _swalath_common_counter_snapshot(db)
-    target = max((item["remaining_count"] for item in students), default=0)
+    target = sum(item["remaining_count"] for item in students)
+    highest_student_remaining = max((item["remaining_count"] for item in students), default=0)
     state = db.scalar(select(SwalathCommonCounterState).where(SwalathCommonCounterState.id == 1).with_for_update())
     if state is None:
         state = SwalathCommonCounterState(id=1, target_count=target, recited_count=0)
@@ -2335,6 +2336,7 @@ def get_swalath_common_counter(user: User = Depends(require_teacher), db: Sessio
         "target_count": state.target_count,
         "recited_count": state.recited_count,
         "remaining_count": max(0, state.target_count - state.recited_count),
+        "highest_student_remaining": highest_student_remaining,
         "students": [{
             "student_id": item["student_id"], "student_name": item["student_name"],
             "assigned_count": item["assigned_count"], "recited_count": item["recited_count"],
@@ -2351,15 +2353,17 @@ def count_swalath_common_counter(data: SwalathCommonCounterInput, user: User = D
         db.add(state)
         db.flush()
     rows, students = _swalath_common_counter_snapshot(db)
-    target = max((item["remaining_count"] for item in students), default=0)
+    target = sum(item["remaining_count"] for item in students)
     if state.target_count - state.recited_count != target:
         state.target_count = target
         state.recited_count = 0
     remaining = max(0, state.target_count - state.recited_count)
 
     if data.count > 0:
-        if data.count > remaining:
-            raise HTTPException(status_code=422, detail="The shared Swalath counter cannot go beyond the remaining target.")
+        highest_student_remaining = max((item["remaining_count"] for item in students), default=0)
+        if data.count > highest_student_remaining:
+            raise HTTPException(status_code=422, detail="The shared count cannot exceed the highest individual remaining balance.")
+        applied_total = 0
         for item in students:
             to_apply = min(data.count, item["remaining_count"])
             for record in item["records"]:
@@ -2371,12 +2375,14 @@ def count_swalath_common_counter(data: SwalathCommonCounterInput, user: User = D
                     record.recited_count += applied
                     db.add(SwalathRecitation(record_id=record.id, count=applied))
                     to_apply -= applied
-        state.recited_count += data.count
+                    applied_total += applied
+        state.recited_count += applied_total
     else:
         undo_count = -data.count
         if state.recited_count < undo_count:
             raise HTTPException(status_code=422, detail="The shared counter is already at zero; it cannot be reduced further.")
         # Reverse the latest one-or-more recited units for each student, preserving an audit entry.
+        undone_total = 0
         for item in students:
             to_undo = min(undo_count, item["recited_count"])
             for record in reversed(item["records"]):
@@ -2387,7 +2393,8 @@ def count_swalath_common_counter(data: SwalathCommonCounterInput, user: User = D
                     record.recited_count -= applied
                     db.add(SwalathRecitation(record_id=record.id, count=-applied))
                     to_undo -= applied
-        state.recited_count -= undo_count
+                    undone_total += applied
+        state.recited_count -= undone_total
 
     db.commit()
     return get_swalath_common_counter(user=user, db=db)
