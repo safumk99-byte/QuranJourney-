@@ -265,7 +265,7 @@ def test_swalath_common_counter_minus_one_reverses_latest_shared_count(client):
 def test_swalath_common_counter_undo_does_not_restore_student_completed_before_latest_tick(client):
     headers = login(client)
     one = create_student(client, headers, "SWL-032", "Long Target")
-    two = create_student(client, headers, "Short Target")
+    two = create_student(client, headers, "SWL-035", "Short Target")
     for student, amount in ((one, 5), (two, 2)):
         created = client.post("/swalath/records", headers=headers, json={
             "student_id": student["id"], "category": "manual", "record_date": "2026-12-20",
