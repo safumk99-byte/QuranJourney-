@@ -2374,26 +2374,28 @@ def count_swalath_common_counter(data: SwalathCommonCounterInput, user: User = D
         highest_student_remaining = max((item["remaining_count"] for item in students), default=0)
         if data.count > highest_student_remaining:
             raise HTTPException(status_code=422, detail="The shared count cannot exceed the highest individual remaining balance.")
-        batch = SwalathCommonCounterBatch()
-        db.add(batch)
-        db.flush()
         applied_total = 0
-        for item in students:
-            to_apply = min(data.count, item["remaining_count"])
-            for record in item["records"]:
-                if to_apply <= 0:
-                    break
-                record_remaining = max(0, record.assigned_count - record.recited_count)
-                applied = min(to_apply, record_remaining)
-                if applied:
-                    record.recited_count += applied
-                    db.add(SwalathRecitation(record_id=record.id, count=applied))
+        # Store each shared tap as its own batch so undo restores only the
+        # students who still had a balance at that exact tap.
+        for _ in range(data.count):
+            batch = SwalathCommonCounterBatch()
+            db.add(batch)
+            db.flush()
+            for item in students:
+                if item["remaining_count"] <= 0:
+                    continue
+                for record in item["records"]:
+                    record_remaining = max(0, record.assigned_count - record.recited_count)
+                    if record_remaining <= 0:
+                        continue
+                    record.recited_count += 1
+                    db.add(SwalathRecitation(record_id=record.id, count=1))
                     db.add(SwalathCommonCounterBatchItem(
                         batch_id=batch.id, student_id=item["student_id"],
-                        record_id=record.id, count=applied
+                        record_id=record.id, count=1
                     ))
-                    to_apply -= applied
-                    applied_total += applied
+                    applied_total += 1
+                    break
         state.recited_count += applied_total
     elif data.count < 0:
         undo_count = -data.count
