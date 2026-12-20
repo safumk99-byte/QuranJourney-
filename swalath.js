@@ -71,6 +71,7 @@ async function loadCommonCounter(){
  let data;
  try{data=await A.api('/swalath/common-counter')}catch(e){$('commonRemaining').textContent='—';$('commonCounterStatus').textContent='Shared counter is temporarily unavailable.';$('commonStudentStatus').innerHTML='<p class="swalath-common-empty">Counter data could not be loaded.</p>';$('commonCountOne').disabled=true;$('commonCountMinus').disabled=true;return;}
  const target=Number(data.target_count)||0,recited=Number(data.recited_count)||0,remaining=Number(data.remaining_count)||0;
+ $('commonHighest').textContent=(Number(data.highest_student_remaining)||0).toLocaleString('en-IN');
  $('commonRemaining').textContent=remaining.toLocaleString('en-IN');
  $('commonRecited').textContent=recited.toLocaleString('en-IN');
  $('commonTarget').textContent=target.toLocaleString('en-IN');
