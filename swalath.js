@@ -69,7 +69,7 @@ async function loadRecords(){
 
 async function loadCommonCounter(){
  let data;
- try{data=await A.api('/swalath/common-counter')}catch(e){$('commonRemaining').textContent='—';$('commonCounterStatus').textContent='Shared counter is temporarily unavailable.';$('commonStudentStatus').innerHTML='<p class="swalath-common-empty">Counter data could not be loaded.</p>';$('commonCountOne').disabled=true;$('commonCountMinus').disabled=true;return;}
+ try{data=await A.api('/swalath/common-counter')}catch(e){$('commonRemaining').textContent='—';$('commonCounterStatus').textContent='Shared counter is temporarily unavailable.';$('commonStudentStatus').innerHTML='<p class="swalath-common-empty">Counter data could not be loaded.</p>';$('commonCountMinus').disabled=true;return;}
  const target=Number(data.target_count)||0,recited=Number(data.recited_count)||0,remaining=Number(data.remaining_count)||0;
  $('commonHighest').textContent=(Number(data.highest_student_remaining)||0).toLocaleString('en-IN');
  $('commonRemaining').textContent=remaining.toLocaleString('en-IN');
@@ -84,11 +84,11 @@ async function loadCommonCounter(){
   pending.map(s=>'<div class="swalath-student-pending"><strong>'+esc(s.student_name)+'</strong><span>'+s.remaining_count.toLocaleString('en-IN')+' remaining</span></div>').join('')
  ): '<p class="swalath-common-empty">No Swalath records yet.</p>';
  const noStudents=!data.students.length;
- $('commonCountOne').disabled=remaining===0||noStudents;$('commonCountMinus').disabled=recited===0||noStudents;
- $('commonCounterStatus').textContent=remaining===0?(target?'All students have completed their Swalath.':'No Swalath is currently assigned.'):'Each count is credited to every student who still has Swalath remaining.';
+ $('commonCountMinus').disabled=remaining===0||noStudents;
+ $('commonCounterStatus').textContent=remaining===0?(target?'All students have completed their Swalath.':'No Swalath is currently assigned.'):'One tap reduces each student’s remaining Swalath by one.';
 }
 async function incrementCommonCounter(count){
- $('commonCountOne').disabled=true;$('commonCountMinus').disabled=true;
+ $('commonCountMinus').disabled=true;
  try{await A.api('/swalath/common-counter/count',{method:'POST',body:JSON.stringify({count})});await Promise.all([loadCommonCounter(),loadRecords()]);}
  catch(e){msg(e.message,true);await loadCommonCounter().catch(()=>{})}
 }
@@ -174,8 +174,7 @@ $('addManual').addEventListener('click',async()=>{
   await Promise.all([loadRecords(),loadCommonCounter()]);msg('Swalath record added.');
  }catch(e){msg(e.message,true)}
 });
-$('commonCountOne').addEventListener('click',()=>incrementCommonCounter(1));
-$('commonCountMinus').addEventListener('click',()=>incrementCommonCounter(-1));
+$('commonCountMinus').addEventListener('click',()=>incrementCommonCounter(1));
 $('recordRows').addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
  const r=records.find(x=>String(x.id)===String(b.dataset.recite||b.dataset.edit||b.dataset.delete));if(!r)return;
