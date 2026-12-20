@@ -213,8 +213,9 @@ def test_swalath_common_counter_counts_for_all_students_and_shows_completion(cli
 
     initial = client.get("/swalath/common-counter", headers=headers)
     assert initial.status_code == 200
-    assert initial.json()["target_count"] == 8
-    assert initial.json()["remaining_count"] == 8
+    assert initial.json()["target_count"] == 16
+    assert initial.json()["highest_student_remaining"] == 8
+    assert initial.json()["remaining_count"] == 16
 
     first = client.post("/swalath/common-counter/count", headers=headers, json={"count": 3})
     assert first.status_code == 200, first.text
@@ -222,11 +223,13 @@ def test_swalath_common_counter_counts_for_all_students_and_shows_completion(cli
     assert by_name["B Two"]["completed"] is True
     assert by_name["A One"]["remaining_count"] == 2
     assert by_name["C Three"]["remaining_count"] == 5
-    assert first.json()["remaining_count"] == 5
+    assert first.json()["remaining_count"] == 7
+    assert first.json()["recited_count"] == 9
 
     second = client.post("/swalath/common-counter/count", headers=headers, json={"count": 5})
     assert second.status_code == 200, second.text
     assert second.json()["remaining_count"] == 0
+    assert second.json()["recited_count"] == 16
     assert all(s["completed"] for s in second.json()["students"])
 
     too_many = client.post("/swalath/common-counter/count", headers=headers, json={"count": 1})
@@ -247,13 +250,14 @@ def test_swalath_common_counter_minus_one_reverses_latest_shared_count(client):
     added = client.post("/swalath/common-counter/count", headers=headers, json={"count": 2})
     assert added.status_code == 200, added.text
     assert added.json()["remaining_count"] == 2
+    assert added.json()["recited_count"] == 4
     undone = client.post("/swalath/common-counter/count", headers=headers, json={"count": -1})
     assert undone.status_code == 200, undone.text
     assert undone.json()["remaining_count"] == 3
     by_name = {s["student_name"]: s for s in undone.json()["students"]}
     assert by_name["Undo One"]["recited_count"] == 1
     assert by_name["Undo Two"]["recited_count"] == 1
-    assert undone.json()["recited_count"] == 1
+    assert undone.json()["recited_count"] == 2
 
-    zero = client.post("/swalath/common-counter/count", headers=headers, json={"count": -2})
+    zero = client.post("/swalath/common-counter/count", headers=headers, json={"count": -3})
     assert zero.status_code == 422
