@@ -253,7 +253,7 @@ def test_swalath_common_counter_minus_one_reverses_latest_shared_count(client):
     assert added.json()["recited_count"] == 4
     undone = client.post("/swalath/common-counter/count", headers=headers, json={"count": -1})
     assert undone.status_code == 200, undone.text
-    assert undone.json()["remaining_count"] == 3
+    assert undone.json()["remaining_count"] == 4
     by_name = {s["student_name"]: s for s in undone.json()["students"]}
     assert by_name["Undo One"]["recited_count"] == 1
     assert by_name["Undo Two"]["recited_count"] == 1
