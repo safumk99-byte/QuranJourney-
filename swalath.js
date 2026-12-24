@@ -58,8 +58,8 @@ function setMode(m){
 }
 async function loadRecords(){
  const q=new URLSearchParams();if($('filterStudent').value)q.set('student_id',$('filterStudent').value);if($('filterCategory').value)q.set('category',$('filterCategory').value);
- records=await A.api('/swalath/records'+(q.toString()?'?'+q:''));const assigned=records.reduce((n,r)=>n+r.assigned_count,0),recited=records.reduce((n,r)=>n+r.recited_count,0);
- $('totals').innerHTML='<div class="swalath-summary-card"><span>Total assigned</span><strong>'+assigned.toLocaleString('en-IN')+'</strong></div><div class="swalath-summary-card"><span>Total recited</span><strong>'+recited.toLocaleString('en-IN')+'</strong></div><div class="swalath-summary-card"><span>Total remaining</span><strong>'+(assigned-recited).toLocaleString('en-IN')+'</strong></div>';
+ records=await A.api('/swalath/records'+(q.toString()?'?'+q:''));const assigned=records.reduce((n,r)=>n+r.assigned_count,0),recited=records.reduce((n,r)=>n+r.recited_count,0),remaining=records.reduce((n,r)=>n+Math.max(0,r.assigned_count-r.recited_count),0);
+ $('totals').innerHTML='<div class="swalath-summary-card"><span>Total assigned</span><strong>'+assigned.toLocaleString('en-IN')+'</strong></div><div class="swalath-summary-card"><span>Total recited</span><strong>'+recited.toLocaleString('en-IN')+'</strong></div><div class="swalath-summary-card"><span>Total remaining</span><strong>'+(remaining).toLocaleString('en-IN')+'</strong></div>';
  $('recordRows').innerHTML=records.map(r=>{
   const history=(r.recitation_history||[]).map(x=>esc(x.count)+' on '+esc(x.recited_at)).join('<br>')||'—';
   const categoryLabel=({class_late:'Class Late',tasbeeh:'Class Tasbeeh',jamaah:"Jama'ah",manual:'Manual'})[r.category]||r.category;
@@ -175,6 +175,16 @@ $('addManual').addEventListener('click',async()=>{
  }catch(e){msg(e.message,true)}
 });
 $('commonCountMinus').addEventListener('click',()=>incrementCommonCounter(1));
+$('commonCounterReset').addEventListener('click',async()=>{
+ if(!confirm('Reset Assigned counts for all students to 0? Recited totals and recitation history will be kept. The current shared-counter undo history will be cleared.'))return;
+ $('commonCounterReset').disabled=true;
+ try{
+  const result=await A.api('/swalath/common-counter/reset',{method:'POST'});
+  await Promise.all([loadCommonCounter(),loadRecords()]);
+  msg('Assigned counts reset to 0 for '+result.reset_students+' students. Recited totals and history were preserved.');
+ }catch(e){msg(e.message,true)}
+ finally{$('commonCounterReset').disabled=false}
+});
 $('recordRows').addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
  const r=records.find(x=>String(x.id)===String(b.dataset.recite||b.dataset.edit||b.dataset.delete));if(!r)return;
