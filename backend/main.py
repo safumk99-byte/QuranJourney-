@@ -609,6 +609,7 @@ class SwalathSessionStudent(BaseModel):
     present: bool = True
     absent: bool = False
     arrival_time: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    late_minutes: int | None = Field(default=None, ge=0, le=1440)
 
     @model_validator(mode="after")
     def validate_swalath_attendance(self):
@@ -621,7 +622,9 @@ class SwalathSessionInput(BaseModel):
     category: str
     class_name: str = Field(min_length=1, max_length=100)
     record_date: date
-    students: list[SwalathSessionStudent] = Field(min_length=1, max_length=500)
+    students: list[SwalathSessionStudent] = Field(max_length=500)
+    countdown_duration_minutes: int | None = Field(default=None, ge=1, le=240)
+    arrival_grace_minutes: int | None = Field(default=None, ge=0, le=240)
 
     @field_validator("class_name")
     @classmethod
@@ -2175,13 +2178,18 @@ def save_swalath_settings(data: SwalathSettingInput, user: User = Depends(requir
 def save_swalath_session(data: SwalathSessionInput, user: User = Depends(require_teacher), db: Session = Depends(get_db)):
     # Lock the class settings row so concurrent attempts to save the same
     # class/category/date serialize before the duplicate check.
-    setting = db.scalar(select(SwalathSetting).where(
-        SwalathSetting.class_name == data.class_name
-    ).with_for_update())
-    if setting is None:
-        raise HTTPException(status_code=422, detail="Save class Swalath times first")
-    start_text = setting.class_late_time if data.category == "class_late" else setting.tasbeeh_time
-    start_minutes = int(start_text[:2]) * 60 + int(start_text[3:])
+    countdown_mode = data.countdown_duration_minutes is not None
+    if countdown_mode and data.arrival_grace_minutes is None:
+        raise HTTPException(status_code=422, detail="Arrival grace time is required")
+    start_minutes = 0
+    if not countdown_mode:
+        setting = db.scalar(select(SwalathSetting).where(
+            SwalathSetting.class_name == data.class_name
+        ).with_for_update())
+        if setting is None:
+            raise HTTPException(status_code=422, detail="Save class Swalath times first")
+        start_text = setting.class_late_time if data.category == "class_late" else setting.tasbeeh_time
+        start_minutes = int(start_text[:2]) * 60 + int(start_text[3:])
     ids = [item.student_id for item in data.students]
     if len(ids) != len(set(ids)):
         raise HTTPException(status_code=422, detail="Duplicate students are not allowed")
@@ -2189,11 +2197,10 @@ def save_swalath_session(data: SwalathSessionInput, user: User = Depends(require
         Student.is_active.is_(True), Student.class_name == data.class_name
     ).order_by(Student.id)).all()
     class_student_ids = {student.id for student in students}
-    if set(ids) != class_student_ids:
-        raise HTTPException(
-            status_code=422,
-            detail="The register must include every active student in the selected class."
-        )
+    if (not countdown_mode and set(ids) != class_student_ids) or (countdown_mode and not set(ids).issubset(class_student_ids)):
+        raise HTTPException(status_code=422, detail="The register contains students outside the selected class.")
+    if countdown_mode:
+        students = [student for student in students if student.id in set(ids)]
     by_id = {item.student_id: item for item in data.students}
     # A daily timed register is immutable after its first successful save.
     # This also makes retries after a lost network response safe: they cannot
@@ -2218,7 +2225,10 @@ def save_swalath_session(data: SwalathSessionInput, user: User = Depends(require
             saved_arrival = None
         else:
             arrival_minutes = int(arrival[:2]) * 60 + int(arrival[3:])
-            late = max(0, arrival_minutes - start_minutes)
+            if countdown_mode:
+                late = min(item.late_minutes or 0, max(0, data.countdown_duration_minutes - data.arrival_grace_minutes))
+            else:
+                late = max(0, arrival_minutes - start_minutes)
             assigned = late * 10
             saved_arrival = arrival if item.present else None
         row = SwalathRecord(

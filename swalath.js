@@ -1,6 +1,6 @@
 (()=>{'use strict';
 const $=id=>document.getElementById(id),A=window.QuranJourneyAuth;
-let students=[],records=[],mode='class_late',countingStarted=false,sessionSaved=false,countingTimer=null,savedTimes=null,savedModes=new Set();
+let students=[],records=[],mode='class_late',countingStarted=false,sessionSaved=false,countingTimer=null,sessionStartMs=0,sessionDurationMs=0,graceMinutes=5;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const msg=(t,bad=false)=>{const e=$('message');e.textContent=t;e.style.display='block';e.style.color=bad?'#b42318':'inherit';window.scrollTo({top:0,behavior:'smooth'})};
@@ -8,54 +8,12 @@ const mins=t=>{const [h,m]=String(t||'00:00').split(':').map(Number);return h*60
 const timeNow=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
 const startTime=()=>mode==='class_late'?savedTimes?.class_late_time:savedTimes?.tasbeeh_time;
 function stopTimer(){if(countingTimer){clearInterval(countingTimer);countingTimer=null}}
-function lockSessionControls(locked){$('className').disabled=locked;$('lateTime').disabled=locked;$('tasbeehTime').disabled=locked;$('sessionDate').disabled=locked;document.querySelectorAll('[data-mode]').forEach(b=>b.disabled=locked)}
-function fillStudents(){
- const classes=[...new Set(students.map(s=>s.class_name).filter(Boolean))].sort();
- $('className').innerHTML=classes.map(c=>'<option value="'+esc(c)+'">'+esc(c)+'</option>').join('')||'<option value="">No classes</option>';
- const opts=students.map(s=>'<option value="'+s.id+'">'+esc(s.name)+' — '+esc(s.class_name||'')+'</option>').join('');
- $('jamaahStudent').innerHTML=opts;$('manualStudent').innerHTML=opts;$('filterStudent').innerHTML='<option value="">All students</option>'+opts;
- renderSession();
-}
-function renderSession(){
- stopTimer();countingStarted=false;sessionSaved=false;lockSessionControls(false);$('timedSession').classList.remove('is-counting','is-saved');
- $('registerClassLabel').textContent=$('className').value||'—';
- $('registerStudentCount').textContent=students.filter(s=>s.class_name===$('className').value).length;
- $('startCounting').disabled=!students.some(s=>s.class_name===$('className').value)||!savedTimes;
- $('startCounting').textContent='Start counting';$('countingStatus').textContent='Not started';$('countingHelp').textContent='The live counter has not started yet.';$('saveSession').disabled=true;
- const cls=$('className').value,rows=students.filter(s=>s.class_name===cls);
- $('sessionRows').innerHTML=rows.map(s=>'<tr data-student="'+s.id+'"><td data-label="Student"><strong>'+esc(s.name)+'</strong><div class="note count">0 Swalath</div></td><td data-label="Attendance"><select class="attendance-status" aria-label="Attendance status for '+esc(s.name)+'" disabled><option value="pending">Not marked</option><option value="present">Present</option><option value="absent">Absent</option></select></td><td data-label="Arrival time" class="arrival">—</td><td data-label="Late minutes" class="late">0</td></tr>').join('')||'<tr><td colspan="4">No students in this class.</td></tr>';
- updateRows();
-}
-function updateRows(){
- const start=mins(startTime()),now=mins(timeNow());
- document.querySelectorAll('#sessionRows tr[data-student]').forEach(tr=>{
-  const status=tr.querySelector('.attendance-status').value,arrival=tr.dataset.arrivalTime||'';
-  const end=status==='present'?mins(arrival):now,late=countingStarted&&status!=='absent'?Math.max(0,end-start):0;
-  tr.querySelector('.late').textContent=status==='absent'?'—':late;
-  tr.querySelector('.count').textContent=status==='absent'?'Absent · Excluded':(late*10).toLocaleString('en-IN')+' Swalath';
- });
-}
-async function loadSettings(){
- const rows=await A.api('/swalath/settings'),r=rows.find(x=>x.class_name===$('className').value);
- savedTimes=r?{class_late_time:r.class_late_time,tasbeeh_time:r.tasbeeh_time}:null;
- $('lateTime').value=r?.class_late_time||'06:15';$('tasbeehTime').value=r?.tasbeeh_time||'06:15';
- $('startCounting').disabled=!r||!students.some(s=>s.class_name===$('className').value);
- $('registerStartLabel').textContent=mode==='class_late'?(r?.class_late_time||'—'):(r?.tasbeeh_time||'—');
- $('settingsHint').textContent=r?'Saved times are ready for this class.':'Save the session times to enable counting.';
- updateRows();
-}
-function settingsMatchSaved(){return savedTimes&&$('lateTime').value===savedTimes.class_late_time&&$('tasbeehTime').value===savedTimes.tasbeeh_time}
-function setMode(m){
- if(countingStarted){msg('Save the current register before switching sections.',true);return}
- if(savedModes.has(m)){msg('This register has already been saved for the selected date.',true);return}
- if(sessionSaved){sessionSaved=false;renderSession()}
- mode=m;$('sessionHeading').textContent=m==='class_late'?'Class Late':m==='tasbeeh'?'Class Tasbeeh':"Jama'ah";
- $('timedSession').hidden=m==='jamaah';$('jamaahSession').hidden=m!=='jamaah';
- $('registerStartLabel').textContent=m==='class_late'?(savedTimes?.class_late_time||'—'):(savedTimes?.tasbeeh_time||'—');
- document.querySelectorAll('[data-mode]').forEach(b=>{b.classList.toggle('primary',b.dataset.mode===m);b.setAttribute('aria-pressed',String(b.dataset.mode===m))});
- $('startCounting').disabled=savedModes.has(m)||!settingsMatchSaved()||!students.some(s=>s.class_name===$('className').value);
- updateRows();
-}
+function lockSessionControls(x){['className','countdownDuration','arrivalGrace','sessionDate'].forEach(id=>$(id).disabled=x);document.querySelectorAll('[data-mode]').forEach(b=>b.disabled=x)}
+function fillStudents(){const cs=[...new Set(students.map(s=>s.class_name).filter(Boolean))].sort();$('className').innerHTML=cs.map(c=>'<option value="'+esc(c)+'">'+esc(c)+'</option>').join('')||'<option value="">No classes</option>';const o=students.map(s=>'<option value="'+s.id+'">'+esc(s.name)+' — '+esc(s.class_name||'')+'</option>').join('');$('jamaahStudent').innerHTML=o;$('manualStudent').innerHTML=o;$('filterStudent').innerHTML='<option value="">All students</option>'+o;renderSession()}
+function renderSession(){stopTimer();countingStarted=false;sessionSaved=false;sessionStartMs=0;lockSessionControls(false);$('timedSession').classList.remove('is-counting','is-saved');const c=$('className').value,rows=students.filter(s=>s.class_name===c);$('registerClassLabel').textContent=c||'—';$('registerStudentCount').textContent=rows.length;$('countingStatus').textContent='Ready to start';$('countingHelp').textContent='Tick students as they arrive. Unticked students at the end are absent.';$('countdownDisplay').textContent=String(Number($('countdownDuration').value)||20).padStart(2,'0')+':00';$('arrivalGraceLabel').textContent=(Number($('arrivalGrace').value)||0)+' min';$('startCounting').disabled=!rows.length;$('startCounting').textContent='Start countdown';$('sessionRows').innerHTML=rows.map(s=>'<tr data-student="'+s.id+'"><td><strong>'+esc(s.name)+'</strong></td><td><input class="arrival-check" type="checkbox" aria-label="Mark '+esc(s.name)+' as arrived" disabled></td><td class="arrival">—</td><td class="late">0</td></tr>').join('')||'<tr><td colspan="4">No students in this class.</td></tr>'}
+function updateRows(){if(!countingStarted)return;const left=Math.max(0,sessionDurationMs-(Date.now()-sessionStartMs));$('countdownDisplay').textContent=String(Math.floor(left/60000)).padStart(2,'0')+':'+String(Math.floor(left%60000/1000)).padStart(2,'0');document.querySelectorAll('#sessionRows tr[data-student]').forEach(tr=>{const ms=Number(tr.dataset.arrivalMs||0),late=tr.querySelector('.arrival-check').checked?Math.min(Math.max(0,Math.floor((ms-sessionStartMs)/60000)-graceMinutes),Math.max(0,Math.floor(sessionDurationMs/60000)-graceMinutes)):0;tr.querySelector('.late').textContent=(late*10).toLocaleString('en-IN')});if(left<=0)finishCountdown()}
+async function finishCountdown(){if(sessionSaved)return;sessionSaved=true;countingStarted=false;stopTimer();const duration=Number($('countdownDuration').value),grace=Number($('arrivalGrace').value),arrived=[...document.querySelectorAll('#sessionRows tr[data-student]')].filter(tr=>tr.querySelector('.arrival-check').checked).map(tr=>{const elapsed=Number(tr.dataset.arrivalMs)-sessionStartMs,late=Math.min(Math.max(0,Math.floor(elapsed/60000)-grace),Math.max(0,duration-grace)),d=new Date(Number(tr.dataset.arrivalMs));return {student_id:Number(tr.dataset.student),present:true,absent:false,arrival_time:String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'),late_minutes:late}});try{if(arrived.length)await A.api('/swalath/session',{method:'POST',body:JSON.stringify({category:mode,class_name:$('className').value,record_date:$('sessionDate').value,countdown_duration_minutes:duration,arrival_grace_minutes:grace,students:arrived})});$('countdownDisplay').textContent='00:00';$('countingStatus').textContent='Countdown completed';$('countingHelp').textContent=arrived.length+' arrived students saved. Unticked students were absent.';$('timedSession').classList.add('is-saved');lockSessionControls(true);document.querySelectorAll('.arrival-check').forEach(c=>c.disabled=true);await Promise.all([loadRecords(),loadCommonCounter()]);msg('Countdown completed. '+arrived.length+' arrived students saved; absent students received no Swalath.')}catch(e){sessionSaved=false;$('countingStatus').textContent='Save failed';$('countingHelp').textContent=e.message;msg('Could not save countdown register: '+e.message,true)}}
+function setMode(m){if(countingStarted){msg('Wait until the current countdown finishes.',true);return}mode=m;$('timedSession').hidden=m==='jamaah';$('jamaahSession').hidden=m!=='jamaah';document.querySelectorAll('[data-mode]').forEach(b=>{b.classList.toggle('primary',b.dataset.mode===m);b.setAttribute('aria-pressed',String(b.dataset.mode===m))});if(m!=='jamaah')renderSession()}
 async function loadRecords(){
  const q=new URLSearchParams();if($('filterStudent').value)q.set('student_id',$('filterStudent').value);if($('filterCategory').value)q.set('category',$('filterCategory').value);
  records=await A.api('/swalath/records'+(q.toString()?'?'+q:''));const assigned=records.reduce((n,r)=>n+r.assigned_count,0),recited=records.reduce((n,r)=>n+r.recited_count,0),remaining=records.reduce((n,r)=>n+Math.max(0,r.assigned_count-r.recited_count),0);
@@ -92,73 +50,13 @@ async function incrementCommonCounter(count){
  try{await A.api('/swalath/common-counter/count',{method:'POST',body:JSON.stringify({count})});await Promise.all([loadCommonCounter(),loadRecords()]);}
  catch(e){msg(e.message,true);await loadCommonCounter().catch(()=>{})}
 }
-async function refresh(){students=await A.api('/students');fillStudents();await loadSettings();await Promise.all([loadRecords(),loadCommonCounter()])}
-$('className').addEventListener('change',async()=>{if(countingStarted||sessionSaved)return;savedTimes=null;savedModes.clear();renderSession();await loadSettings();$('registerClassLabel').textContent=$('className').value||'—'});
-const updateSettingsValidity=()=>{$('startCounting').disabled=!settingsMatchSaved()||!students.some(s=>s.class_name===$('className').value)};
-$('lateTime').addEventListener('input',updateSettingsValidity);
-$('tasbeehTime').addEventListener('input',updateSettingsValidity);
-$('sessionRows').addEventListener('change',e=>{
- if(!e.target.classList.contains('attendance-status'))return;
- const tr=e.target.closest('tr');
- if(e.target.value==='present'){const arrival=timeNow();tr.dataset.arrivalTime=arrival;tr.querySelector('.arrival').textContent=arrival}
- else{delete tr.dataset.arrivalTime;tr.querySelector('.arrival').textContent='—'}
- updateRows();
-});
-$('startCounting').addEventListener('click',async()=>{
- if(countingStarted||sessionSaved)return;
- if(!settingsMatchSaved()){msg('Save the session times before starting the register.',true);return}
- const classStudents=students.filter(s=>s.class_name===$('className').value);
- if(!classStudents.length){msg('No students are available in this class.',true);return}
- $('startCounting').disabled=true;
- try{
-  const prior=await A.api('/swalath/records?category='+encodeURIComponent(mode));
-  const ids=new Set(classStudents.map(s=>s.id));
-  if(prior.some(r=>r.record_date===$('sessionDate').value&&ids.has(r.student_id))){
-   savedModes.add(mode);msg('This register has already been saved for the selected date. Check the student records.',true);return;
-  }
-  countingStarted=true;lockSessionControls(true);
-  $('startCounting').disabled=true;$('startCounting').textContent='Counting Started';$('countingStatus').textContent='Counting in progress';$('countingHelp').textContent='Counts update every minute. Set Present to freeze a student\'s total, or Absent to exclude them.';$('timedSession').classList.add('is-counting');$('registerStartLabel').textContent=startTime();
-  $('saveSession').disabled=false;document.querySelectorAll('#sessionRows .attendance-status').forEach(c=>c.disabled=false);
-  updateRows();stopTimer();countingTimer=setInterval(updateRows,1000);
- }catch(e){$('startCounting').disabled=false;msg('Could not verify the daily register: '+e.message,true)}
-});
+async function refresh(){students=await A.api('/students');fillStudents();await Promise.all([loadRecords(),loadCommonCounter()])}
+$('className').addEventListener('change',()=>{if(!countingStarted)renderSession()});
+$('countdownDuration').addEventListener('change',()=>{if(!countingStarted){$('countdownDuration').value=Math.max(1,Math.min(240,Number($('countdownDuration').value)||20));renderSession()}});
+$('arrivalGrace').addEventListener('change',()=>{if(!countingStarted){$('arrivalGrace').value=Math.max(0,Math.min(240,Number($('arrivalGrace').value)||0));renderSession()}});
+$('sessionRows').addEventListener('change',e=>{if(!e.target.classList.contains('arrival-check')||!countingStarted)return;const tr=e.target.closest('tr');if(e.target.checked){tr.dataset.arrivalMs=String(Date.now());const d=new Date(Number(tr.dataset.arrivalMs));tr.querySelector('.arrival').textContent=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}else{delete tr.dataset.arrivalMs;tr.querySelector('.arrival').textContent='—'}updateRows()});
+$('startCounting').addEventListener('click',()=>{if(countingStarted||sessionSaved)return;const d=Number($('countdownDuration').value),g=Number($('arrivalGrace').value);if(!Number.isInteger(d)||d<1||d>240||!Number.isInteger(g)||g<0||g>d){msg('Enter a valid countdown and arrival time not greater than countdown.',true);return}sessionDurationMs=d*60000;graceMinutes=g;sessionStartMs=Date.now();countingStarted=true;lockSessionControls(true);$('countingStatus').textContent='Countdown running';$('countingHelp').textContent='Tick students when they arrive. After the grace period, each full late minute adds 10 Swalath.';$('timedSession').classList.add('is-counting');document.querySelectorAll('.arrival-check').forEach(c=>c.disabled=false);$('startCounting').disabled=true;updateRows();countingTimer=setInterval(updateRows,250)});
 document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
-$('saveSettings').addEventListener('click',async()=>{
- if(countingStarted||sessionSaved)return;
- try{
-  const payload={class_name:$('className').value,class_late_time:$('lateTime').value,tasbeeh_time:$('tasbeehTime').value};
-  const saved=await A.api('/swalath/settings',{method:'PUT',body:JSON.stringify(payload)});
-  savedTimes={class_late_time:saved.class_late_time,tasbeeh_time:saved.tasbeeh_time};
-  $('startCounting').disabled=!students.some(s=>s.class_name===$('className').value);
-  $('settingsHint').textContent='Saved times are ready for this class.';
-  $('registerStartLabel').textContent=mode==='class_late'?savedTimes.class_late_time:savedTimes.tasbeeh_time;
-  msg('Swalath session times saved.');updateRows();
- }catch(e){msg(e.message,true)}
-});
-$('saveSession').addEventListener('click',async()=>{
- if(!countingStarted||sessionSaved)return;
- const list=[...document.querySelectorAll('#sessionRows tr[data-student]')].map(tr=>{const status=tr.querySelector('.attendance-status').value;return {student_id:Number(tr.dataset.student),present:status==='present',absent:status==='absent',arrival_time:status==='present'?tr.dataset.arrivalTime:timeNow()}});
- if(!list.length){msg('No students are available in this class.',true);return}
- $('saveSession').disabled=true;
- try{
-  await A.api('/swalath/session',{method:'POST',body:JSON.stringify({category:mode,class_name:$('className').value,record_date:$('sessionDate').value,students:list})});
-  sessionSaved=true;countingStarted=false;savedModes.add(mode);stopTimer();lockSessionControls(true);$('sessionDate').disabled=false;document.querySelectorAll('[data-mode]').forEach(b=>b.disabled=false);document.querySelectorAll('#sessionRows .attendance-status').forEach(c=>c.disabled=true);
-  $('countingStatus').textContent='Register saved';$('countingHelp').textContent='This register has been saved. View the student records below.';$('timedSession').classList.remove('is-counting');$('timedSession').classList.add('is-saved');await Promise.all([loadRecords(),loadCommonCounter()]);msg('Swalath register saved for '+list.length+' students.');
- }catch(e){
-  try{
-   const prior=await A.api('/swalath/records?category='+encodeURIComponent(mode));
-   const ids=new Set(students.filter(s=>s.class_name===$('className').value).map(s=>s.id));
-   if(prior.some(r=>r.record_date===$('sessionDate').value&&ids.has(r.student_id))){
-    sessionSaved=true;countingStarted=false;savedModes.add(mode);stopTimer();lockSessionControls(true);
-    $('sessionDate').disabled=false;document.querySelectorAll('[data-mode]').forEach(b=>b.disabled=false);
-    document.querySelectorAll('#sessionRows .attendance-status').forEach(c=>c.disabled=true);
-    $('startCounting').disabled=true;$('countingStatus').textContent='Register already saved';
-    await loadRecords();msg('The register is already saved for this date. Existing student records have been loaded.');return;
-   }
-  }catch(checkError){}
-  $('saveSession').disabled=false;msg(e.message,true);
- }
-});
 $('rakaat').addEventListener('input',()=>{$('jamaahTotal').textContent=(Math.max(0,Math.min(4,Number($('rakaat').value)||0))*50).toLocaleString('en-IN')});
 $('saveJamaah').addEventListener('click',async()=>{
  try{
@@ -195,7 +93,7 @@ $('recordRows').addEventListener('click',async e=>{
   await Promise.all([loadRecords(),loadCommonCounter()]);msg('Swalath record updated.');
  }catch(err){msg(err.message,true)}
 });
-$('sessionDate').addEventListener('change',()=>{if(countingStarted)return;savedModes.clear();sessionSaved=false;renderSession()});
+$('sessionDate').addEventListener('change',()=>{if(!countingStarted)renderSession()});
 $('filterStudent').addEventListener('change',loadRecords);$('filterCategory').addEventListener('change',loadRecords);
 $('sessionDate').value=today();setMode('class_late');refresh().catch(e=>msg('Could not load Swalath: '+e.message,true));
 })();

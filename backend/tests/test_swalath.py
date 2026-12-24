@@ -409,3 +409,30 @@ def test_swalath_common_counter_reset_clears_assigned_only_and_preserves_recitat
     next_count = client.post("/swalath/common-counter/count", headers=headers, json={"count": 1})
     assert next_count.status_code == 200, next_count.text
     assert next_count.json()["remaining_count"] == 1
+
+
+def test_swalath_countdown_saves_only_arrived_students_and_applies_grace_window(client):
+    headers = login(client)
+    arrived_early = create_student(client, headers, "SWL-CD-01", "Countdown Early")
+    arrived_late = create_student(client, headers, "SWL-CD-02", "Countdown Late")
+    absent = create_student(client, headers, "SWL-CD-03", "Countdown Absent")
+
+    response = client.post("/swalath/session", headers=headers, json={
+        "category": "class_late",
+        "class_name": "Morning Class",
+        "record_date": "2026-12-24",
+        "countdown_duration_minutes": 20,
+        "arrival_grace_minutes": 5,
+        "students": [
+            {"student_id": arrived_early["id"], "present": True, "arrival_time": "07:02", "late_minutes": 0},
+            {"student_id": arrived_late["id"], "present": True, "arrival_time": "07:08", "late_minutes": 3},
+        ],
+    })
+    assert response.status_code == 200, response.text
+    assert response.json()["saved_students"] == 2
+
+    rows = client.get("/swalath/records?category=class_late", headers=headers).json()
+    by_id = {row["student_id"]: row for row in rows}
+    assert by_id[arrived_early["id"]]["assigned_count"] == 0
+    assert by_id[arrived_late["id"]]["assigned_count"] == 30
+    assert absent["id"] not in by_id
