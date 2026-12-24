@@ -261,6 +261,7 @@ def test_individual_target_reset_starts_weekly_and_monthly_progress_from_zero(cl
         db.add_all([
             main.ReadingEntry(student_id=student_id, entry_date=date(2026, 11, 9), pages="5"),
             main.ReadingEntry(student_id=student_id, entry_date=date(2026, 11, 11), pages="2"),
+            main.ReadingEntry(student_id=student_id, entry_date=main.datetime.now(main.ZoneInfo("Asia/Kolkata")).date(), pages="3"),
         ])
         db.commit()
 
@@ -274,7 +275,7 @@ def test_individual_target_reset_starts_weekly_and_monthly_progress_from_zero(cl
         reset = db.query(main.TargetReset).filter_by(student_id=student_id).one()
         assert reset.reset_date == date.fromisoformat(payload["reset_date"])
         # A reset never deletes or edits the Quran reading history.
-        assert db.query(main.ReadingEntry).filter_by(student_id=student_id).count() == 2
+        assert db.query(main.ReadingEntry).filter_by(student_id=student_id).count() == 3
         today = reset.reset_date
         holidays = []
         weekly = main._target_period(db.get(main.Student, student_id), "week", today, holidays, db)
