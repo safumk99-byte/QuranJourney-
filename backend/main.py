@@ -2342,7 +2342,7 @@ def get_swalath_common_counter(user: User = Depends(require_teacher), db: Sessio
         db.add(state)
     # Batches are one-per-shared-round. Derive this from the ledger so older
     # deployments (where recited_count stored per-student units) migrate safely.
-    shared_rounds = db.scalar(select(func.count(SwalathCommonCounterBatch.id))) or 0
+    shared_rounds = db.scalar(select(func.count(func.distinct(SwalathCommonCounterBatchItem.batch_id))).where(SwalathCommonCounterBatchItem.count > 0)) or 0
     state.recited_count = shared_rounds
     # The shared counter measures group rounds: the largest remaining
     # individual balance, not the sum of all students' balances.
@@ -2370,7 +2370,7 @@ def count_swalath_common_counter(data: SwalathCommonCounterInput, user: User = D
         db.flush()
     rows, students = _swalath_common_counter_snapshot(db)
     highest_student_remaining = max((item["remaining_count"] for item in students), default=0)
-    shared_rounds = db.scalar(select(func.count(SwalathCommonCounterBatch.id))) or 0
+    shared_rounds = db.scalar(select(func.count(func.distinct(SwalathCommonCounterBatchItem.batch_id))).where(SwalathCommonCounterBatchItem.count > 0)) or 0
     state.recited_count = shared_rounds
     state.target_count = highest_student_remaining + shared_rounds
 
