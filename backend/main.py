@@ -2335,8 +2335,47 @@ def _swalath_common_counter_snapshot(db: Session):
         item["recited_count"] += record.recited_count
         item["remaining_count"] += max(0, record.assigned_count - record.recited_count)
         item["records"].append(record)
-    students = [item for item in per_student.values() if item["assigned_count"] > 0]
+    students = list(per_student.values())
     return rows, students
+
+
+@app.post("/swalath/common-counter/reset")
+def reset_swalath_common_counter(user: User = Depends(require_teacher), db: Session = Depends(get_db)):
+    # Reset only assigned balances. Keep each student's recited totals and
+    # the detailed recitation history intact.
+    records = db.scalars(select(SwalathRecord).order_by(SwalathRecord.id).with_for_update()).all()
+    student_ids = {record.student_id for record in records}
+    for record in records:
+        record.assigned_count = 0
+
+    # A reset starts a new shared-counter session. Remove only the undo ledger;
+    # SwalathRecitation rows are deliberately preserved as historical records.
+    batch_items = db.scalars(select(SwalathCommonCounterBatchItem).with_for_update()).all()
+    for item in batch_items:
+        db.delete(item)
+    batches = db.scalars(select(SwalathCommonCounterBatch).with_for_update()).all()
+    for batch in batches:
+        db.delete(batch)
+
+    state = db.scalar(
+        select(SwalathCommonCounterState)
+        .where(SwalathCommonCounterState.id == 1)
+        .with_for_update()
+    )
+    if state is None:
+        state = SwalathCommonCounterState(id=1, target_count=0, recited_count=0)
+        db.add(state)
+    else:
+        state.target_count = 0
+        state.recited_count = 0
+
+    db.commit()
+    return {
+        "reset_records": len(records),
+        "reset_students": len(student_ids),
+        "assigned_count": 0,
+        "recited_history_preserved": True,
+    }
 
 
 @app.get("/swalath/common-counter")
