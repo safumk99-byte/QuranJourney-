@@ -39,7 +39,7 @@ if(window.QuranJourneyAuth.requireRole(['teacher'])) document.documentElement.st
       <label>Student<select id="targetControlStudent"><option value="">Select student</option></select></label>
       <label>Pause start / Resume date<input id="targetPauseDate" type="date"></label>
       <label class="target-pause-reason">Reason<input id="targetPauseReason" type="text" maxlength="240" placeholder="e.g. Extended class break"></label>
-      <div class="target-control-actions"><button id="pauseStudentTarget" class="btn primary" type="button" disabled>Pause Target</button><button id="resumeStudentTarget" class="btn secondary" type="button" disabled>Resume Target</button></div>
+      <div class="target-control-actions"><button id="pauseStudentTarget" class="btn primary" type="button" disabled>Pause Target</button><button id="resumeStudentTarget" class="btn secondary" type="button" disabled>Resume Target</button><button id="resetStudentTargets" class="btn secondary" type="button" disabled>Reset Weekly &amp; Monthly</button></div>
     </div>
   <div class="target-control-grid" aria-label="Class target pause with exceptions">
     <label>Class for bulk actions<select id="targetPauseClass"><option value="">Select class</option></select></label>
@@ -47,7 +47,7 @@ if(window.QuranJourneyAuth.requireRole(['teacher'])) document.documentElement.st
     <label>Pause reason<input id="targetBulkPauseReason" type="text" maxlength="240" placeholder="e.g. Class break"></label>
     <div class="target-control-actions"><button id="pauseAllTargets" class="btn primary" type="button" disabled>Pause All</button><button id="resumeAllTargets" class="btn secondary" type="button" disabled>Resume All</button><button id="pauseClassExcept" class="btn secondary" type="button" disabled>Pause Except Selected</button></div>
   </div>
-    <p class="target-control-note">Individual and class-wide pauses preserve completed pages and carry-forward. Paused dates are excluded from target working days. Pause All skips students already paused; Resume All resumes eligible active pauses.</p>
+    <p class="target-control-note">Individual and class-wide pauses preserve completed pages and carry-forward. Paused dates are excluded from target working days. Reset Weekly &amp; Monthly starts the selected student's target progress and carry-forward from zero from today; Quran reading history and lifetime completed pages remain unchanged.</p>
     <div id="targetPauseMessage" class="targets-message" role="status" aria-live="polite"></div>
     <div class="target-history-wrap"><h3>Pause History</h3><div id="targetPauseHistory" class="target-history"><p class="note">Select a student to view history.</p></div></div>
   </section>
