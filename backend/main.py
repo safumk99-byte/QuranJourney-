@@ -2345,6 +2345,10 @@ def reset_swalath_common_counter(user: User = Depends(require_teacher), db: Sess
     # the detailed recitation history intact.
     records = db.scalars(select(SwalathRecord).order_by(SwalathRecord.id).with_for_update()).all()
     student_ids = {record.student_id for record in records}
+    historical_rounds = db.scalar(
+        select(func.count(func.distinct(SwalathCommonCounterBatchItem.batch_id)))
+        .where(SwalathCommonCounterBatchItem.count > 0)
+    ) or 0
     for record in records:
         record.assigned_count = 0
 
@@ -2363,10 +2367,6 @@ def reset_swalath_common_counter(user: User = Depends(require_teacher), db: Sess
         .with_for_update()
     )
     if state is None:
-        historical_rounds = db.scalar(
-            select(func.count(func.distinct(SwalathCommonCounterBatchItem.batch_id)))
-            .where(SwalathCommonCounterBatchItem.count > 0)
-        ) or 0
         state = SwalathCommonCounterState(
             id=1, target_count=historical_rounds, recited_count=historical_rounds
         )
