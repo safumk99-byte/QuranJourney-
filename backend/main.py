@@ -2199,6 +2199,8 @@ def save_swalath_session(data: SwalathSessionInput, user: User = Depends(require
     class_student_ids = {student.id for student in students}
     if (not countdown_mode and set(ids) != class_student_ids) or (countdown_mode and not set(ids).issubset(class_student_ids)):
         raise HTTPException(status_code=422, detail="The register contains students outside the selected class.")
+    if countdown_mode:
+        students = [student for student in students if student.id in set(ids)]
     by_id = {item.student_id: item for item in data.students}
     # A daily timed register is immutable after its first successful save.
     # This also makes retries after a lost network response safe: they cannot
