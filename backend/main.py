@@ -218,6 +218,13 @@ class TargetPause(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 
+class TargetReset(Base):
+    __tablename__ = "target_resets"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("students.id", ondelete="CASCADE"), index=True)
+    reset_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
 
 class TargetPauseInput(BaseModel):
     start_date: date | None = None
@@ -2735,7 +2742,16 @@ def _target_period(student: Student, kind: str, today: date, holidays: list[Cale
     # are excluded separately below.
 
     start, end = _period_bounds(today, kind)
-    calculation_start = max(start_date, TARGET_CARRY_RESET_DATE)
+    latest_reset = db.scalar(
+        select(TargetReset.reset_date)
+        .where(TargetReset.student_id == student.id)
+        .order_by(TargetReset.reset_date.desc(), TargetReset.id.desc())
+        .limit(1)
+    )
+    # The reset date itself is the zero point; only readings from the following
+    # calendar day count toward the new target period.
+    reset_effective_start = latest_reset + timedelta(days=1) if latest_reset else TARGET_CARRY_RESET_DATE
+    calculation_start = max(start_date, TARGET_CARRY_RESET_DATE, reset_effective_start)
     if calculation_start > today or calculation_start > target_date:
         return {"period_start": start.isoformat(), "period_end": end.isoformat(),
                 "base_target": 0, "carry_in": 0,
@@ -2835,6 +2851,26 @@ def _target_period(student: Student, kind: str, today: date, holidays: list[Cale
         "remaining": 0, "working_days": 0,
         "total_working_days": 0, "status": "Pending",
     }
+
+@app.post("/targets/students/{student_id}/reset")
+def reset_student_targets(student_id: int, user: User = Depends(require_teacher), db: Session = Depends(get_db)):
+    check_student_access(student_id, user, db)
+    student = db.get(Student, student_id)
+    if student is None or not student.is_active:
+        raise HTTPException(status_code=404, detail="Active student not found")
+    reset_date = datetime.now(ZoneInfo("Asia/Kolkata")).date()
+    row = TargetReset(student_id=student_id, reset_date=reset_date)
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return {
+        "id": row.id,
+        "student_id": student_id,
+        "student_name": student.name,
+        "reset_date": reset_date.isoformat(),
+        "message": "Weekly and monthly target progress reset to zero from the reset date. Reading history is preserved.",
+    }
+
 
 @app.get("/targets/pauses")
 def list_target_pauses(user: User = Depends(require_teacher), db: Session = Depends(get_db)):

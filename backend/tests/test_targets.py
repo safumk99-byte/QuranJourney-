@@ -251,3 +251,37 @@ def test_resume_all_targets_resumes_class_pauses_and_skips_same_day_start(client
         assert by_student[first_id].end_date == today - main.timedelta(days=1)
         assert by_student[second_id].end_date == today - main.timedelta(days=1)
         assert by_student[third_id].end_date is None
+
+def test_individual_target_reset_starts_weekly_and_monthly_progress_from_zero(client):
+    token = client.post("/auth/login", json={"login_id": "test_teacher", "password": "Test-Teacher-Password-123!"}).json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+    with main.SessionLocal() as db:
+        student = _student(db)
+        student_id = student.id
+        db.add_all([
+            main.ReadingEntry(student_id=student_id, entry_date=date(2026, 11, 9), pages="5"),
+            main.ReadingEntry(student_id=student_id, entry_date=date(2026, 11, 11), pages="2"),
+            main.ReadingEntry(student_id=student_id, entry_date=main.datetime.now(main.ZoneInfo("Asia/Kolkata")).date(), pages="3"),
+        ])
+        db.commit()
+
+    response = client.post(f"/targets/students/{student_id}/reset", headers=headers)
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["student_id"] == student_id
+    assert payload["reset_date"] == main.datetime.now(main.ZoneInfo("Asia/Kolkata")).date().isoformat()
+
+    with main.SessionLocal() as db:
+        reset = db.query(main.TargetReset).filter_by(student_id=student_id).one()
+        assert reset.reset_date == date.fromisoformat(payload["reset_date"])
+        # A reset never deletes or edits the Quran reading history.
+        assert db.query(main.ReadingEntry).filter_by(student_id=student_id).count() == 3
+        today = reset.reset_date
+        holidays = []
+        weekly = main._target_period(db.get(main.Student, student_id), "week", today, holidays, db)
+        monthly = main._target_period(db.get(main.Student, student_id), "month", today, holidays, db)
+        assert weekly["carry_in"] == 0
+        assert monthly["carry_in"] == 0
+        assert weekly["completed"] == 0
+        assert monthly["completed"] == 0
+
