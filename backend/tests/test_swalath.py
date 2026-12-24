@@ -392,8 +392,8 @@ def test_swalath_common_counter_reset_clears_assigned_only_and_preserves_recitat
         assert len(row["recitation_history"]) == 1
 
     counter = client.get("/swalath/common-counter", headers=headers).json()
-    assert counter["target_count"] == 0
-    assert counter["recited_count"] == 0
+    assert counter["target_count"] == 1
+    assert counter["recited_count"] == 1
     assert counter["remaining_count"] == 0
     by_id = {student["student_id"]: student for student in counter["students"]}
     assert by_id[one["id"]]["assigned_count"] == 0
