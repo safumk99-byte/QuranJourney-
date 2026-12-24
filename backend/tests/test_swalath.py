@@ -354,3 +354,58 @@ def test_swalath_common_counter_includes_targets_added_mid_session(client):
     assert by_name["Existing Target"]["remaining_count"] == 2
     assert by_name["New Target"]["remaining_count"] == 3
     assert next_tick.json()["remaining_count"] == 3
+
+
+def test_swalath_common_counter_reset_clears_assigned_only_and_preserves_recitation_history(client):
+    headers = login(client)
+    one = create_student(client, headers, "SWL-090", "Reset One")
+    two = create_student(client, headers, "SWL-091", "Reset Two")
+    record_ids = {}
+    for student, amount in ((one, 5), (two, 3)):
+        created = client.post("/swalath/records", headers=headers, json={
+            "student_id": student["id"], "category": "manual", "record_date": "2026-12-24",
+            "description": "Reset preservation test", "assigned_count": amount, "recited_count": 0,
+        })
+        assert created.status_code == 201, created.text
+        record_ids[student["id"]] = created.json()["id"]
+
+    counted = client.post("/swalath/common-counter/count", headers=headers, json={"count": 1})
+    assert counted.status_code == 200, counted.text
+    before = client.get("/swalath/records", headers=headers).json()
+    before_by_id = {row["id"]: row for row in before}
+    assert before_by_id[record_ids[one["id"]]]["recited_count"] == 1
+    assert before_by_id[record_ids[two["id"]]]["recited_count"] == 1
+
+    reset = client.post("/swalath/common-counter/reset", headers=headers)
+    assert reset.status_code == 200, reset.text
+    assert reset.json()["reset_records"] == 2
+    assert reset.json()["reset_students"] == 2
+    assert reset.json()["recited_history_preserved"] is True
+
+    after = client.get("/swalath/records", headers=headers).json()
+    after_by_id = {row["id"]: row for row in after}
+    for student in (one, two):
+        row = after_by_id[record_ids[student["id"]]]
+        assert row["assigned_count"] == 0
+        assert row["recited_count"] == 1
+        assert row["remaining_count"] == 0
+        assert len(row["recitation_history"]) == 1
+
+    counter = client.get("/swalath/common-counter", headers=headers).json()
+    assert counter["target_count"] == 1
+    assert counter["recited_count"] == 1
+    assert counter["remaining_count"] == 0
+    by_id = {student["student_id"]: student for student in counter["students"]}
+    assert by_id[one["id"]]["assigned_count"] == 0
+    assert by_id[one["id"]]["recited_count"] == 1
+    assert by_id[two["id"]]["assigned_count"] == 0
+    assert by_id[two["id"]]["recited_count"] == 1
+
+    new_record = client.post("/swalath/records", headers=headers, json={
+        "student_id": one["id"], "category": "manual", "record_date": "2026-12-24",
+        "description": "New target after reset", "assigned_count": 2, "recited_count": 0,
+    })
+    assert new_record.status_code == 201, new_record.text
+    next_count = client.post("/swalath/common-counter/count", headers=headers, json={"count": 1})
+    assert next_count.status_code == 200, next_count.text
+    assert next_count.json()["remaining_count"] == 1
