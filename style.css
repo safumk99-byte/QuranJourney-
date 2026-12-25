@@ -1876,3 +1876,62 @@ body:has(> .qj-sidebar) .completion-card,body:has(> .qj-sidebar) .directory-card
 @media(prefers-reduced-motion:reduce){body:has(> .qj-sidebar) *,body:has(> .qj-sidebar) *:before,body:has(> .qj-sidebar) *:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 @media(max-width:900px){body:has(> .qj-sidebar) .stats{gap:12px}body:has(> .qj-sidebar) .stat{min-height:112px;padding:16px}}
 @media(max-width:560px){body:has(> .qj-sidebar) .hero,body:has(> .qj-sidebar) .targets-hero,body:has(> .qj-sidebar) .swalath-hero,body:has(> .qj-sidebar) .directory-hero{border-radius:21px!important}body:has(> .qj-sidebar) .stat strong{font-size:27px}body:has(> .qj-sidebar) .panel{box-shadow:0 7px 22px rgba(34,43,58,.05)!important}}
+
+
+/* QJ PREMIUM SYSTEM — consistent finish across every workspace */
+:root{
+ --qj-ink:#202b3d;--qj-muted:#687386;--qj-navy:#1d2b43;--qj-navy-2:#2c405d;
+ --qj-gold:#b18a45;--qj-gold-soft:#f4ecd9;--qj-paper:#fbfaf7;--qj-surface:#fffefa;
+ --qj-line:#e8e3d9;--qj-shadow:0 12px 34px rgba(29,43,67,.075);
+}
+html{scrollbar-color:#c9b991 #f5f2eb}
+body{background:var(--qj-paper);color:var(--qj-ink)}
+body:has(> .qj-sidebar)>.container{padding-bottom:42px}
+body:has(> .qj-sidebar) .container>*+*{margin-top:20px}
+:where(.hero,.targets-hero,.swalath-hero,.directory-hero,.exam-hero,.challenge-hero,.worship-hero,.report-hero){
+ border:1px solid rgba(255,255,255,.16);border-radius:24px;
+ background:radial-gradient(circle at 88% 12%,rgba(216,187,124,.2),transparent 27%),linear-gradient(118deg,#1b2a42,#2c405d 65%,#40516a);
+ color:#fff;box-shadow:0 18px 42px rgba(29,43,67,.14)
+}
+:where(.hero,.targets-hero,.swalath-hero,.directory-hero,.exam-hero,.challenge-hero,.worship-hero,.report-hero) :where(h1,h2,p,.eyebrow){color:inherit}
+:where(.panel,.exam-panel,.login-card,.card,.qr-tools,.report-item,.completion-card,.directory-card,.attendance-stat,.character-student-summary,.challenge-score-strip,.worship-toolbar,.worship-table-wrap,.parent-summary-grid>*){
+ border-color:var(--qj-line);border-radius:18px;box-shadow:var(--qj-shadow)
+}
+:where(.panel,.exam-panel,.login-card,.card,.qr-tools,.report-item,.completion-card,.directory-card,.character-student-summary,.worship-toolbar){
+ background:var(--qj-surface)
+}
+:where(.panel,.exam-panel){padding:clamp(16px,2.2vw,24px)}
+:where(.section-head,.report-item-head,.targets-panel-head,.completion-heading){align-items:center}
+:where(.section-head h2,.report-section-title,.targets-panel-head h2){color:var(--qj-ink);letter-spacing:-.025em}
+:where(input:not([type=checkbox]):not([type=radio]),select,textarea){
+ border:1px solid #ded8cc;border-radius:11px;background:#fffefa;color:#202b3d;
+ min-height:42px;transition:border-color .18s ease,box-shadow .18s ease
+}
+:where(input,select,textarea):focus{outline:none;border-color:var(--qj-gold);box-shadow:0 0 0 4px rgba(177,138,69,.13)}
+:where(button,.btn){border-radius:11px}
+:where(.btn.primary,button.primary){background:linear-gradient(135deg,#2d4261,#1b2b44);border-color:#263b58;color:#fff;box-shadow:0 6px 16px rgba(29,43,67,.15)}
+:where(.btn.secondary,button.secondary){border-color:#ded4bf;color:#594b31;background:#f8f4eb}
+:where(.btn,button):not(:disabled){transition:transform .16s ease,box-shadow .16s ease,background .16s ease}
+:where(.btn,button):not(:disabled):hover{filter:brightness(1.025)}
+:where(.btn.primary,button.primary):not(:disabled):hover{transform:translateY(-1px);box-shadow:0 10px 22px rgba(29,43,67,.2)}
+:where(table){border-color:var(--qj-line)}
+:where(table thead th){background:#f3f0e9;color:#46536a;border-bottom:1px solid #e7dfd1}
+:where(table tbody tr:hover){background:#fbf7ee}
+:where(.count,.badge,.status-pill){border-radius:999px}
+:where(.count){background:var(--qj-gold-soft);color:#80612d;border:1px solid #eadfc6}
+:where(.note,.hint,.attendance-hint,.report-note,.challenge-storage-note){border-radius:12px}
+:where(.empty,.empty-state){border:1px dashed #d9d1c2;border-radius:16px;background:#faf8f3}
+.login-wrap{min-height:calc(100vh - 60px);align-items:center}
+.login-card{border:1px solid #ebe4d7;padding:clamp(24px,4vw,38px)}
+.qr{max-width:1160px}
+.qr-intro h1{color:var(--qj-navy)}
+.qr-tools{border-radius:18px}
+.mushaf-page{border-color:#e6dfd1;border-radius:18px;box-shadow:0 14px 36px rgba(29,43,67,.08)}
+@media(max-width:720px){
+ :where(.hero,.targets-hero,.swalath-hero,.directory-hero,.exam-hero,.challenge-hero,.worship-hero,.report-hero){border-radius:19px;padding:20px}
+ :where(.panel,.exam-panel){padding:15px}
+ :where(.table-wrap,.worship-table-wrap){max-width:100%;overflow-x:auto}
+ :where(.section-head,.report-item-head){flex-wrap:wrap}
+ .login-wrap{padding:18px 14px}
+}
+@media(prefers-reduced-motion:reduce){:where(button,.btn,input,select,textarea){transition:none!important}}
