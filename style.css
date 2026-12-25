@@ -1568,3 +1568,194 @@ body:has(> .topbar.qj-appbar) footer{padding:12px 0 28px;text-align:center;font-
   body:has(> .topbar.qj-appbar) .hero-art{display:none}
   body:has(> .topbar.qj-appbar) .hero h1{max-width:none}
 }
+
+
+/* =========================================================
+   QJ DASHBOARD — FULL VISUAL REDESIGN (CSS-only, isolated)
+   Keeps existing HTML IDs, forms, API calls and JS workflows.
+   ========================================================= */
+body:has(> .topbar.qj-appbar) {
+  --dash-ink:#102f25;--dash-muted:#71867a;--dash-line:#e2ebe5;
+  --dash-paper:#fff;--dash-green:#087653;--dash-deep:#063e30;
+  background:#f1f5f2;
+}
+body:has(> .topbar.qj-appbar) .container{
+  max-width:1440px;padding:30px clamp(16px,3vw,44px) 38px;
+}
+body:has(> .topbar.qj-appbar) .hero{
+  min-height:300px;padding:clamp(30px,5vw,64px);
+  display:grid;grid-template-columns:minmax(0,1fr) 190px;align-items:center;gap:36px;
+  border:0;border-radius:30px;
+  background:linear-gradient(120deg,#052f25 0%,#07583f 48%,#0b805b 100%);
+  box-shadow:0 24px 55px rgba(4,64,44,.2);
+}
+body:has(> .topbar.qj-appbar) .hero:after{
+  width:430px;height:430px;right:-110px;top:-230px;
+  border:1px solid rgba(229,201,143,.22);
+  box-shadow:0 0 0 34px rgba(255,255,255,.035),0 0 0 70px rgba(255,255,255,.025),0 0 0 110px rgba(255,255,255,.018);
+}
+body:has(> .topbar.qj-appbar) .hero .eyebrow{font-size:12px;letter-spacing:.18em;color:#e8d19b}
+body:has(> .topbar.qj-appbar) .hero h1{
+  max-width:720px;margin:18px 0 13px;color:#fff;
+  font-size:clamp(38px,5.2vw,62px);line-height:1.02;letter-spacing:-.06em;
+}
+body:has(> .topbar.qj-appbar) .hero p{max-width:600px;color:#d5e9df;font-size:16px;line-height:1.75}
+body:has(> .topbar.qj-appbar) .hero-actions{margin-top:28px}
+body:has(> .topbar.qj-appbar) .hero-directory-action{
+  min-height:52px;padding:0 21px;border:1px solid #f0dcae;border-radius:14px;
+  background:#f0dcae;color:#173e30;font-size:13px;font-weight:850;
+  box-shadow:0 10px 22px rgba(0,0,0,.15)
+}
+body:has(> .topbar.qj-appbar) .hero-art{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  width:184px;height:184px;margin:0;border:1px solid rgba(244,222,174,.34);
+  border-radius:48px;background:linear-gradient(145deg,rgba(255,255,255,.13),rgba(255,255,255,.025));
+  color:#f0dcae;font-size:90px;box-shadow:0 24px 45px rgba(0,0,0,.14),inset 0 1px rgba(255,255,255,.18);
+  transform:rotate(3deg)
+}
+body:has(> .topbar.qj-appbar) .hero-art span{font-size:11px;letter-spacing:.18em;color:#ead9b4}
+body:has(> .topbar.qj-appbar) #stats{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:20px 0 28px
+}
+body:has(> .topbar.qj-appbar) .stat{
+  min-height:158px;padding:22px 23px;border:1px solid #e2ebe5;border-radius:22px;
+  background:linear-gradient(155deg,#fff,#fbfdfb);box-shadow:0 9px 28px rgba(21,65,47,.055)
+}
+body:has(> .topbar.qj-appbar) .stat-top{display:flex;justify-content:space-between;align-items:center;color:#6c8175;font-size:12px;font-weight:750}
+body:has(> .topbar.qj-appbar) .stat-icon{display:grid;place-items:center;width:46px;height:46px;border-radius:16px;background:#e9f5ee;color:#087653;font-size:21px}
+body:has(> .topbar.qj-appbar) .stat strong{display:block;margin-top:14px;color:#123f2f;font-size:38px;line-height:1;letter-spacing:-.055em}
+body:has(> .topbar.qj-appbar) .stat small{display:block;margin-top:9px;color:#8a9a91;font-size:11px}
+body:has(> .topbar.qj-appbar) .panel,
+body:has(> .topbar.qj-appbar) .completion-section{
+  margin:0 0 22px;padding:27px;border:1px solid #e1eae4;border-radius:23px;
+  background:#fff;box-shadow:0 10px 32px rgba(22,62,43,.045)
+}
+body:has(> .topbar.qj-appbar) .section-head,
+body:has(> .topbar.qj-appbar) .completion-heading{margin-bottom:21px}
+body:has(> .topbar.qj-appbar) .eyebrow.green{font-size:10px;font-weight:850;letter-spacing:.17em;color:#16815c}
+body:has(> .topbar.qj-appbar) .section-head h2,
+body:has(> .topbar.qj-appbar) .completion-heading h2{margin:7px 0 6px;color:#153d2e;font-size:24px;letter-spacing:-.045em}
+body:has(> .topbar.qj-appbar) .points-intro,
+body:has(> .topbar.qj-appbar) .completion-heading p{font-size:13px;color:#83938a;line-height:1.65}
+body:has(> .topbar.qj-appbar) .count{border:1px solid #d8eee1;border-radius:99px;background:#edf8f1;color:#087653;padding:8px 13px;font-size:11px}
+body:has(> .topbar.qj-appbar) .leaderboard-month-label{display:flex;align-items:center;gap:10px;margin-top:16px;font-size:11px}
+body:has(> .topbar.qj-appbar) .leaderboard-month-label input{max-width:170px;min-height:38px}
+body:has(> .topbar.qj-appbar) .points-table-wrap,
+body:has(> .topbar.qj-appbar) .holiday-table-wrap{border:1px solid #e7eee9;border-radius:16px}
+body:has(> .topbar.qj-appbar) .points-table{min-width:680px}
+body:has(> .topbar.qj-appbar) .points-table th,
+body:has(> .topbar.qj-appbar) .holiday-table th{padding:15px 16px;background:#f5f8f6;color:#71857a;font-size:10px;letter-spacing:.1em}
+body:has(> .topbar.qj-appbar) .points-table td,
+body:has(> .topbar.qj-appbar) .holiday-table td{padding:15px 16px;border-color:#edf2ee;color:#536c5e;font-size:12px}
+body:has(> .topbar.qj-appbar) .points-table tbody tr:hover,
+body:has(> .topbar.qj-appbar) .holiday-table tbody tr:hover{background:#f7fbf8}
+body:has(> .topbar.qj-appbar) .rank-badge{display:inline-grid;place-items:center;min-width:29px;height:29px;border-radius:10px;background:#edf5f0;color:#36775a;font-weight:850}
+body:has(> .topbar.qj-appbar) .rank-badge.rank-1{background:#fff3d7;color:#a1741e}
+body:has(> .topbar.qj-appbar) .total-points{color:#087653;font-size:14px}
+body:has(> .topbar.qj-appbar) .points-footnote{margin:14px 2px 0;color:#8a9a91;font-size:11px}
+body:has(> .topbar.qj-appbar) .completion-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+body:has(> .topbar.qj-appbar) .completion-card{
+  padding:20px;border:1px solid #e3ece6;border-radius:19px;background:#fbfdfb;
+  box-shadow:none;transition:transform .2s,border-color .2s
+}
+body:has(> .topbar.qj-appbar) .completion-card:hover{transform:translateY(-2px);border-color:#c6dfd0}
+body:has(> .topbar.qj-appbar) .completion-student strong{color:#183e2f;font-size:14px}
+body:has(> .topbar.qj-appbar) .completion-status{padding:6px 9px;border-radius:99px;font-size:9px;font-weight:850}
+body:has(> .topbar.qj-appbar) .completion-progress{height:9px;margin:17px 0 8px;background:#e7efe9}
+body:has(> .topbar.qj-appbar) .completion-progress span{background:linear-gradient(90deg,#087653,#68c393)}
+body:has(> .topbar.qj-appbar) .completion-progress-meta{color:#82948a;font-size:10px}
+body:has(> .topbar.qj-appbar) .completion-progress-meta strong{color:#087653}
+body:has(> .topbar.qj-appbar) .completion-metrics{gap:10px;margin-top:17px}
+body:has(> .topbar.qj-appbar) .completion-metrics>div{padding:10px;border-radius:12px;background:#f2f7f3}
+body:has(> .topbar.qj-appbar) .completion-metrics small{color:#819187;font-size:9px}
+body:has(> .topbar.qj-appbar) .completion-metrics strong{color:#244c39;font-size:11px}
+body:has(> .topbar.qj-appbar) .completion-link{display:inline-flex;margin-top:15px;color:#087653;font-size:11px;font-weight:850;text-decoration:none}
+body:has(> .topbar.qj-appbar) .layout{display:grid;grid-template-columns:minmax(300px,.82fr) minmax(0,1.45fr);gap:20px;align-items:start}
+body:has(> .topbar.qj-appbar) .layout>.panel{min-width:0;margin:0;padding:25px}
+body:has(> .topbar.qj-appbar) .form-panel{position:relative}
+body:has(> .topbar.qj-appbar) .form-panel .section-head{padding-bottom:17px;border-bottom:1px solid #edf2ee}
+body:has(> .topbar.qj-appbar) .form-panel label{display:block;margin:14px 0 0;color:#4f6a5b;font-size:11px;font-weight:750}
+body:has(> .topbar.qj-appbar) .form-panel input,
+body:has(> .topbar.qj-appbar) .form-panel select,
+body:has(> .topbar.qj-appbar) .form-panel textarea{min-height:43px;margin-top:7px;border:1px solid #dce8e0;border-radius:12px;background:#fbfdfb;padding:10px 12px;font-size:12px}
+body:has(> .topbar.qj-appbar) .form-panel .field-row{gap:12px}
+body:has(> .topbar.qj-appbar) .form-panel .preview{margin-top:17px;padding:17px;border:1px solid #dceee2;border-radius:15px;background:linear-gradient(135deg,#f0f8f2,#fbfdfb)}
+body:has(> .topbar.qj-appbar) .form-panel .preview strong{color:#087653;font-size:26px}
+body:has(> .topbar.qj-appbar) .form-panel .actions{display:flex;gap:9px;margin-top:18px}
+body:has(> .topbar.qj-appbar) .form-panel .actions .btn{flex:1}
+body:has(> .topbar.qj-appbar) .list-panel .toolbar{display:grid;grid-template-columns:1fr minmax(130px,.55fr);gap:10px;margin:0 0 15px}
+body:has(> .topbar.qj-appbar) .list-panel .toolbar input,
+body:has(> .topbar.qj-appbar) .list-panel .toolbar select{min-height:43px;border-radius:12px}
+body:has(> .topbar.qj-appbar) .student-card{padding:17px;border:1px solid #e4ece6;border-radius:17px;background:#fff;box-shadow:0 5px 18px rgba(22,62,43,.04)}
+body:has(> .topbar.qj-appbar) .student-card+.student-card{margin-top:11px}
+body:has(> .topbar.qj-appbar) .student-name{color:#193f30;font-weight:850}
+body:has(> .topbar.qj-appbar) .progress-line{height:8px;border-radius:99px;background:#eaf1ec}
+body:has(> .topbar.qj-appbar) .progress-fill{border-radius:99px;background:linear-gradient(90deg,#087653,#65c18f)}
+body:has(> .topbar.qj-appbar) .mini-btn{border-radius:9px}
+body:has(> .topbar.qj-appbar) .holiday-form{gap:13px}
+body:has(> .topbar.qj-appbar) .holiday-form label{font-size:11px}
+body:has(> .topbar.qj-appbar) .holiday-form input,
+body:has(> .topbar.qj-appbar) .holiday-form select{min-height:43px;border-radius:12px}
+body:has(> .topbar.qj-appbar) footer{padding:24px 0 8px;color:#91a097;font-size:11px;text-align:center}
+:root[data-theme="dark"] body:has(> .topbar.qj-appbar){background:#0c1711}
+:root[data-theme="dark"] body:has(> .topbar.qj-appbar) .stat,
+:root[data-theme="dark"] body:has(> .topbar.qj-appbar) .panel,
+:root[data-theme="dark"] body:has(> .topbar.qj-appbar) .completion-section{background:#14231a;border-color:#2b4033}
+:root[data-theme="dark"] body:has(> .topbar.qj-appbar) .stat strong,
+:root[data-theme="dark"] body:has(> .topbar.qj-appbar) .section-head h2,
+:root[data-theme="dark"] body:has(> .topbar.qj-appbar) .completion-heading h2{color:#e3f0e7}
+:root[data-theme="dark"] body:has(> .topbar.qj-appbar) .stat-icon,
+:root[data-theme="dark"] body:has(> .topbar.qj-appbar) .completion-metrics>div{background:#1c3829;color:#b8e8ca}
+:root[data-theme="dark"] body:has(> .topbar.qj-appbar) .completion-card,
+:root[data-theme="dark"] body:has(> .topbar.qj-appbar) .student-card{background:#17291e;border-color:#30483a}
+:root[data-theme="dark"] body:has(> .topbar.qj-appbar) .completion-student strong,
+:root[data-theme="dark"] body:has(> .topbar.qj-appbar) .completion-metrics strong,
+:root[data-theme="dark"] body:has(> .topbar.qj-appbar) .student-name{color:#dceee2}
+:root[data-theme="dark"] body:has(> .topbar.qj-appbar) .points-table,
+:root[data-theme="dark"] body:has(> .topbar.qj-appbar) .holiday-table{background:#14231a}
+:root[data-theme="dark"] body:has(> .topbar.qj-appbar) .points-table th,
+:root[data-theme="dark"] body:has(> .topbar.qj-appbar) .holiday-table th{background:#1b3023;color:#b8cabe}
+:root[data-theme="dark"] body:has(> .topbar.qj-appbar) .points-table td,
+:root[data-theme="dark"] body:has(> .topbar.qj-appbar) .holiday-table td{color:#d0e0d5;border-color:#2a4032}
+:root[data-theme="dark"] body:has(> .topbar.qj-appbar) .form-panel input,
+:root[data-theme="dark"] body:has(> .topbar.qj-appbar) .form-panel select,
+:root[data-theme="dark"] body:has(> .topbar.qj-appbar) .form-panel textarea{background:#101d15;color:#e2eee5;border-color:#344b3b}
+@media(max-width:900px){
+ body:has(> .topbar.qj-appbar) .layout{grid-template-columns:1fr}
+ body:has(> .topbar.qj-appbar) .layout>.panel{padding:21px}
+}
+@media(max-width:760px){
+ body:has(> .topbar.qj-appbar) .container{padding:16px 12px 28px}
+ body:has(> .topbar.qj-appbar) .hero{min-height:0;grid-template-columns:minmax(0,1fr) 76px;gap:8px;padding:27px 20px;border-radius:23px}
+ body:has(> .topbar.qj-appbar) .hero h1{margin:13px 0 10px;font-size:clamp(30px,8vw,39px)}
+ body:has(> .topbar.qj-appbar) .hero p{font-size:13px;line-height:1.65}
+ body:has(> .topbar.qj-appbar) .hero-actions{margin-top:19px}
+ body:has(> .topbar.qj-appbar) .hero-directory-action{min-height:45px;padding:0 13px;font-size:11px}
+ body:has(> .topbar.qj-appbar) .hero-art{width:74px;height:74px;border-radius:20px;font-size:35px;transform:none}
+ body:has(> .topbar.qj-appbar) .hero-art span{font-size:6px}
+ body:has(> .topbar.qj-appbar) #stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:13px 0 18px}
+ body:has(> .topbar.qj-appbar) .stat{min-height:126px;padding:15px 13px;border-radius:17px}
+ body:has(> .topbar.qj-appbar) .stat-icon{width:36px;height:36px;border-radius:12px;font-size:16px}
+ body:has(> .topbar.qj-appbar) .stat strong{margin-top:9px;font-size:30px}
+ body:has(> .topbar.qj-appbar) .panel,
+ body:has(> .topbar.qj-appbar) .completion-section{margin-bottom:14px;padding:17px 14px;border-radius:18px}
+ body:has(> .topbar.qj-appbar) .section-head h2,
+ body:has(> .topbar.qj-appbar) .completion-heading h2{font-size:20px}
+ body:has(> .topbar.qj-appbar) .section-head{align-items:flex-start}
+ body:has(> .topbar.qj-appbar) .section-head .count{padding:7px 9px;font-size:9px}
+ body:has(> .topbar.qj-appbar) .completion-grid{grid-template-columns:1fr;gap:11px}
+ body:has(> .topbar.qj-appbar) .completion-card{padding:15px;border-radius:16px}
+ body:has(> .topbar.qj-appbar) .completion-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+ body:has(> .topbar.qj-appbar) .layout{gap:14px}
+ body:has(> .topbar.qj-appbar) .layout>.panel{padding:17px 14px;border-radius:18px}
+ body:has(> .topbar.qj-appbar) .list-panel .toolbar{grid-template-columns:1fr}
+ body:has(> .topbar.qj-appbar) .student-card{padding:14px}
+ body:has(> .topbar.qj-appbar) .student-actions{flex-wrap:wrap}
+ body:has(> .topbar.qj-appbar) .points-table{min-width:660px}
+ body:has(> .topbar.qj-appbar) .leaderboard-month-label{align-items:flex-start;flex-direction:column;gap:5px}
+}
+@media(max-width:390px){
+ body:has(> .topbar.qj-appbar) .hero{grid-template-columns:1fr}
+ body:has(> .topbar.qj-appbar) .hero-art{display:none}
+ body:has(> .topbar.qj-appbar) .hero h1{max-width:none}
+}
