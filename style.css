@@ -1798,7 +1798,7 @@ body:has(> .topbar.qj-appbar)>.qj-appbar{position:fixed;z-index:1002;inset:0 0 a
 .qj-sidebar-kicker{font-size:9px;font-weight:850;letter-spacing:.2em;color:#d0ad68}
 .qj-sidebar-heading strong{font-size:20px;letter-spacing:-.035em;color:#fff}
 .qj-sidebar-heading small{font-size:11px;color:var(--qj-rail-muted)}
-.qj-sidebar .qj-nav{display:flex;flex-direction:column;align-items:stretch;gap:5px;margin:0;padding:0;min-width:0}
+.qj-sidebar .qj-nav{display:flex!important;position:static!important;inset:auto!important;flex:1 0 auto;flex-direction:column;align-items:stretch;gap:5px;margin:0;padding:0;min-width:0;background:transparent;border:0;box-shadow:none}
 .qj-sidebar .qj-nav-link{display:flex;align-items:center;min-height:46px;padding:0 14px;border-radius:12px!important;color:#c4ccda!important;font-size:13px;font-weight:650;text-decoration:none;border:1px solid transparent;box-shadow:none!important}
 .qj-sidebar .qj-nav-link:hover{background:rgba(255,255,255,.07)!important;color:#fff!important}
 .qj-sidebar .qj-nav-link.active{background:linear-gradient(100deg,rgba(177,138,69,.24),rgba(177,138,69,.08))!important;border-color:rgba(208,173,104,.22);color:#f5d99e!important;box-shadow:inset 3px 0 #d0ad68!important}
