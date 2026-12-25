@@ -54,7 +54,7 @@ if(window.QuranJourneyAuth.requireRole(['teacher'])) document.documentElement.st
   <section class="targets-panel panel">
     <div class="targets-panel-head">
       <div><div class="eyebrow green">CURRENT TARGETS</div><h2>Student Target List</h2></div>
-      <span class="count" id="targetCount">Loading…</span>
+      <span class="count" id="targetCount">Loading…</span><span id="weeklyPeriod" hidden></span><span id="monthlyPeriod" hidden></span>
     </div>
     <div id="targetsMessage" class="targets-message" role="status" aria-live="polite">Loading student targets…</div>
     <div id="targetsTableWrap" hidden><div class="targets-students-list" id="targetsRows"></div></div>
