@@ -1783,3 +1783,51 @@ table{color:var(--qj-ink)}th{background:#f3efe7!important;color:#6d6b65!importan
 :root[data-theme="dark"] .panel,:root[data-theme="dark"] .stat,:root[data-theme="dark"] .card,:root[data-theme="dark"] .completion-card,:root[data-theme="dark"] .student-card,:root[data-theme="dark"] .login-card,:root[data-theme="dark"] .targets-card,:root[data-theme="dark"] .swalath-card,:root[data-theme="dark"] .attendance-card,:root[data-theme="dark"] .report-card,:root[data-theme="dark"] .form-panel,:root[data-theme="dark"] .list-panel{background:#1b2637!important;border-color:#344052!important;color:#edf0f4!important}
 :root[data-theme="dark"] .stat strong,:root[data-theme="dark"] .total-points,:root[data-theme="dark"] .completion-student strong,:root[data-theme="dark"] .student-name{color:#f1eee6!important}:root[data-theme="dark"] input,:root[data-theme="dark"] select,:root[data-theme="dark"] textarea{background:#111c2b!important;color:#edf0f4!important;border-color:#465268!important}:root[data-theme="dark"] th{background:#263348!important;color:#d5dbe4!important}:root[data-theme="dark"] td{border-color:#344052!important}:root[data-theme="dark"] tbody tr:hover{background:#253247!important}:root[data-theme="dark"] .btn.secondary,:root[data-theme="dark"] .mini-btn{background:#29364a!important;color:#e8ebef!important;border-color:#465268!important}:root[data-theme="dark"] .login-wrap{background:radial-gradient(circle at 15% 15%,#3b352b,transparent 33%),linear-gradient(135deg,#111827,#202c40)!important}
 @media(max-width:760px){.container{padding-left:14px!important;padding-right:14px!important}.hero,.targets-hero,.swalath-hero,.directory-hero{border-radius:20px!important}.panel,.completion-section,.login-card{border-radius:17px!important}}
+
+
+/* STRUCTURAL REDESIGN — persistent workspace rail + focused content canvas */
+:root{--qj-rail:#17243a;--qj-rail-soft:#24344e;--qj-rail-text:#e9edf3;--qj-rail-muted:#aab5c5;--qj-canvas:#f5f3ee}
+body:has(> .topbar.qj-appbar){background:var(--qj-canvas)!important;min-height:100vh}
+body:has(> .topbar.qj-appbar)>.qj-appbar{position:fixed;z-index:1002;inset:0 0 auto 264px;height:76px;min-height:76px;padding:0 34px;background:rgba(255,254,250,.94)!important;border-bottom:1px solid #e6e0d5!important;box-shadow:0 5px 24px rgba(28,39,56,.045)!important}
+.qj-appbar .qj-brand{margin-right:auto;text-decoration:none;display:flex;align-items:center;gap:12px}
+.qj-appbar .qj-brandmark{width:42px;height:42px;display:grid;place-items:center;border-radius:13px;font-size:25px}
+.qj-appbar .qj-brandcopy{display:flex;flex-direction:column;gap:3px}
+.qj-appbar .qj-brandcopy strong{font-size:16px}.qj-appbar .qj-brandcopy small{font-size:10px;letter-spacing:.1em;text-transform:uppercase}
+.qj-sidebar{position:fixed;z-index:1004;inset:0 auto 0 0;width:264px;padding:26px 17px 22px;background:linear-gradient(180deg,#1b2a42 0%,#142035 100%);color:var(--qj-rail-text);display:flex;flex-direction:column;overflow-y:auto;box-shadow:10px 0 35px rgba(22,32,49,.08)}
+.qj-sidebar-heading{padding:15px 13px 25px;border-bottom:1px solid rgba(255,255,255,.11);margin-bottom:20px;display:flex;flex-direction:column;gap:7px}
+.qj-sidebar-kicker{font-size:9px;font-weight:850;letter-spacing:.2em;color:#d0ad68}
+.qj-sidebar-heading strong{font-size:20px;letter-spacing:-.035em;color:#fff}
+.qj-sidebar-heading small{font-size:11px;color:var(--qj-rail-muted)}
+.qj-sidebar .qj-nav{display:flex;flex-direction:column;align-items:stretch;gap:5px;margin:0;padding:0;min-width:0}
+.qj-sidebar .qj-nav-link{display:flex;align-items:center;min-height:46px;padding:0 14px;border-radius:12px!important;color:#c4ccda!important;font-size:13px;font-weight:650;text-decoration:none;border:1px solid transparent;box-shadow:none!important}
+.qj-sidebar .qj-nav-link:hover{background:rgba(255,255,255,.07)!important;color:#fff!important}
+.qj-sidebar .qj-nav-link.active{background:linear-gradient(100deg,rgba(177,138,69,.24),rgba(177,138,69,.08))!important;border-color:rgba(208,173,104,.22);color:#f5d99e!important;box-shadow:inset 3px 0 #d0ad68!important}
+.qj-sidebar .qj-nav-user{margin-top:auto;padding:18px 12px 10px;border-top:1px solid rgba(255,255,255,.12);color:#aeb9c8;font-size:11px;overflow-wrap:anywhere}
+.qj-sidebar .qj-account-btn,.qj-sidebar .qj-logout{width:100%;min-height:42px;margin:5px 0 0;text-align:left;padding:0 13px;border-radius:11px!important;background:rgba(255,255,255,.06)!important;border:1px solid rgba(255,255,255,.12)!important;color:#e8edf4!important;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.qj-sidebar .qj-account-btn:hover,.qj-sidebar .qj-logout:hover{background:rgba(255,255,255,.12)!important}
+.qj-appbar .qj-menu-toggle{display:none}
+.qj-appbar .qj-notification-bell{display:grid;place-items:center;width:42px;height:42px;margin:0 0 0 12px;border:1px solid var(--qj-border);background:#fffefa;text-decoration:none;position:relative}
+.qj-appbar .qj-refresh-btn{min-height:42px;padding:0 13px}
+.qj-sidebar-backdrop{display:none}
+body:has(> .topbar.qj-appbar)>.container{margin:76px 0 0 264px;max-width:none;width:auto;padding:30px clamp(20px,3vw,48px) 28px}
+body:has(> .topbar.qj-appbar)>.container>footer{padding-bottom:24px}
+body:has(> .topbar.qj-appbar) .hero{margin-bottom:24px}
+body:has(> .topbar.qj-appbar) .stats{margin:0 0 24px}
+body:has(> .topbar.qj-appbar) .panel,body:has(> .topbar.qj-appbar) .completion-section{margin-bottom:22px}
+@media(max-width:900px){
+ body:has(> .topbar.qj-appbar)>.qj-appbar{left:0;padding:0 20px}
+ .qj-sidebar{transform:translateX(-105%);transition:transform .24s ease;box-shadow:18px 0 50px rgba(13,24,40,.22)}
+ .qj-sidebar.open{transform:translateX(0)}
+ .qj-sidebar-backdrop.open{display:block;position:fixed;z-index:1003;inset:0;background:rgba(11,20,34,.48);border:0}
+ .qj-appbar .qj-menu-toggle{display:grid;place-items:center;width:42px;height:42px;border:1px solid var(--qj-border);background:#fffefa;color:var(--qj-ink);font-size:19px;cursor:pointer}
+ body:has(> .topbar.qj-appbar)>.container{margin:76px 0 0;padding:23px 22px 26px}
+}
+@media(max-width:560px){
+ body:has(> .topbar.qj-appbar)>.qj-appbar{height:66px;min-height:66px;padding:0 13px;gap:9px}
+ .qj-appbar .qj-brandmark{width:38px;height:38px;flex-basis:38px}
+ .qj-appbar .qj-brandcopy strong{font-size:14px}.qj-appbar .qj-brandcopy small{font-size:9px}
+ .qj-appbar .qj-notification-bell{width:38px;height:38px;margin:0}
+ .qj-appbar .qj-refresh-btn{min-height:38px;padding:0 9px}
+ body:has(> .topbar.qj-appbar)>.container{margin-top:66px;padding:17px 13px 22px}
+ .qj-sidebar{width:min(292px,86vw);padding:20px 14px}
+}
