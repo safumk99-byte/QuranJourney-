@@ -1094,7 +1094,18 @@ def get_mushaf_page_coordinates(page: int, width: int = Query(default=480)):
 
 
 origins = [x.strip() for x in os.getenv("CORS_ORIGINS", "https://safumk99-byte.github.io").split(",") if x.strip()]
-app.add_middleware(CORSMiddleware, allow_origins=origins, allow_credentials=False, allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"], allow_headers=["Authorization", "Content-Type"])
+# Permit only this project's Vercel preview deployments in addition to explicitly
+# configured production origins. This allows isolated review builds without
+# allowing arbitrary Vercel projects or third-party origins.
+vercel_preview_origin = r"^https://quranjourney(?:-[a-z0-9-]+)*-safumk99-gmailcoms-projects\.vercel\.app$"
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins,
+    allow_origin_regex=vercel_preview_origin,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
+)
 
 def current_month_bounds(reference: date | None = None) -> tuple[date, date]:
     """Return the inclusive date range for the current calendar month.
