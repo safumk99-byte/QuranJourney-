@@ -1497,3 +1497,74 @@ footer{color:#91a097}
  .hero-art{display:none}
  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+
+/* Dashboard-specific premium polish — real teacher dashboard markup */
+body:has(> .topbar.qj-appbar) .container{padding-top:26px}
+body:has(> .topbar.qj-appbar) .hero{
+  display:flex;align-items:center;justify-content:space-between;gap:28px;
+  min-height:248px;padding:clamp(28px,4.5vw,54px);
+  background:
+    radial-gradient(circle at 82% 22%,rgba(255,255,255,.12),transparent 28%),
+    linear-gradient(118deg,#073d30 0%,#08694e 54%,#138765 100%);
+}
+body:has(> .topbar.qj-appbar) .hero>div:first-child{max-width:760px}
+body:has(> .topbar.qj-appbar) .hero .eyebrow{font-size:11px;letter-spacing:.16em}
+body:has(> .topbar.qj-appbar) .hero h1{max-width:650px;margin:14px 0 10px;font-size:clamp(34px,4.8vw,52px);line-height:1.08}
+body:has(> .topbar.qj-appbar) .hero p{max-width:560px;margin:0;color:#d8eee4;font-size:15px}
+body:has(> .topbar.qj-appbar) .hero-actions{margin-top:24px}
+body:has(> .topbar.qj-appbar) .hero-directory-action{min-height:48px;padding:0 19px;border-radius:13px;font-size:13px}
+body:has(> .topbar.qj-appbar) .hero-art{
+  display:flex;flex:0 0 158px;flex-direction:column;align-items:center;justify-content:center;
+  width:158px;height:158px;margin:0;border:1px solid rgba(255,255,255,.2);
+  border-radius:36px;background:linear-gradient(145deg,rgba(255,255,255,.14),rgba(255,255,255,.035));
+  color:#f1dba8;font-size:76px;box-shadow:0 18px 42px rgba(0,0,0,.12),inset 0 1px rgba(255,255,255,.15)
+}
+body:has(> .topbar.qj-appbar) .hero-art span{margin-top:3px;color:#e5d4a9;font-size:11px;letter-spacing:.12em}
+body:has(> .topbar.qj-appbar) #stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+body:has(> .topbar.qj-appbar) .stat{min-height:142px;padding:19px 20px;border-radius:18px}
+body:has(> .topbar.qj-appbar) .stat-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px}
+body:has(> .topbar.qj-appbar) .stat-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:14px;font-size:19px}
+body:has(> .topbar.qj-appbar) .stat strong{display:block;margin-top:10px;font-size:34px;line-height:1.05}
+body:has(> .topbar.qj-appbar) .stat small{display:block;margin-top:7px;font-size:11px}
+body:has(> .topbar.qj-appbar) .points-panel,
+body:has(> .topbar.qj-appbar) .holiday-panel{overflow:hidden}
+body:has(> .topbar.qj-appbar) .section-head{margin-bottom:18px}
+body:has(> .topbar.qj-appbar) .section-head h2,
+body:has(> .topbar.qj-appbar) .completion-heading h2{margin:5px 0 7px}
+body:has(> .topbar.qj-appbar) .points-table-wrap{border-radius:13px}
+body:has(> .topbar.qj-appbar) .points-table th{white-space:nowrap;padding:13px 15px}
+body:has(> .topbar.qj-appbar) .points-table td{white-space:nowrap}
+body:has(> .topbar.qj-appbar) .completion-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+body:has(> .topbar.qj-appbar) .completion-card{padding:17px;border-radius:17px}
+body:has(> .topbar.qj-appbar) .completion-card-top{gap:10px}
+body:has(> .topbar.qj-appbar) .completion-avatar{width:42px;height:42px;border-radius:14px}
+body:has(> .topbar.qj-appbar) .completion-progress{height:8px;border-radius:99px}
+body:has(> .topbar.qj-appbar) .completion-link{font-weight:800}
+body:has(> .topbar.qj-appbar) .holiday-form{gap:14px}
+body:has(> .topbar.qj-appbar) footer{padding:12px 0 28px;text-align:center;font-size:11px}
+:root[data-theme="dark"] body:has(> .topbar.qj-appbar) .hero{background:radial-gradient(circle at 82% 22%,rgba(255,255,255,.09),transparent 28%),linear-gradient(118deg,#102e23,#124d38 58%,#176448)}
+:root[data-theme="dark"] body:has(> .topbar.qj-appbar) .hero-art{background:linear-gradient(145deg,rgba(255,255,255,.1),rgba(255,255,255,.025));border-color:#ffffff26}
+@media(max-width:760px){
+  body:has(> .topbar.qj-appbar) .container{padding:17px 13px 24px}
+  body:has(> .topbar.qj-appbar) .hero{min-height:0;padding:26px 21px;border-radius:21px;gap:10px}
+  body:has(> .topbar.qj-appbar) .hero h1{max-width:290px;margin:12px 0 9px;font-size:clamp(29px,8vw,37px)}
+  body:has(> .topbar.qj-appbar) .hero p{font-size:13px;line-height:1.65}
+  body:has(> .topbar.qj-appbar) .hero-actions{margin-top:19px}
+  body:has(> .topbar.qj-appbar) .hero-directory-action{min-height:45px;padding:0 14px;font-size:12px}
+  body:has(> .topbar.qj-appbar) .hero-art{flex-basis:74px;width:74px;height:74px;border-radius:21px;font-size:35px}
+  body:has(> .topbar.qj-appbar) .hero-art span{font-size:7px}
+  body:has(> .topbar.qj-appbar) #stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  body:has(> .topbar.qj-appbar) .stat{min-height:125px;padding:14px 13px;border-radius:15px}
+  body:has(> .topbar.qj-appbar) .stat-icon{width:34px;height:34px;border-radius:11px;font-size:16px}
+  body:has(> .topbar.qj-appbar) .stat strong{margin-top:8px;font-size:28px}
+  body:has(> .topbar.qj-appbar) .stat small{font-size:10px}
+  body:has(> .topbar.qj-appbar) .completion-grid{grid-template-columns:1fr;gap:11px}
+  body:has(> .topbar.qj-appbar) .completion-card{padding:14px}
+  body:has(> .topbar.qj-appbar) .section-head{gap:8px}
+  body:has(> .topbar.qj-appbar) .section-head .count{font-size:10px;white-space:nowrap}
+}
+@media(max-width:390px){
+  body:has(> .topbar.qj-appbar) .hero-art{display:none}
+  body:has(> .topbar.qj-appbar) .hero h1{max-width:none}
+}
