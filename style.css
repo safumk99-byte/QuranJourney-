@@ -1935,3 +1935,43 @@ body:has(> .qj-sidebar) .container>*+*{margin-top:20px}
  .login-wrap{padding:18px 14px}
 }
 @media(prefers-reduced-motion:reduce){:where(button,.btn,input,select,textarea){transition:none!important}}
+
+
+/* LIGHT MODE NAVIGATION — keep the workspace rail light unless dark mode is active */
+:root:not([data-theme="dark"]) .qj-sidebar{
+ background:linear-gradient(180deg,#fffefa 0%,#f5f1e8 100%)!important;
+ color:#26354b!important;border-right:1px solid #e8e1d4;box-shadow:8px 0 28px rgba(29,43,67,.045)
+}
+:root:not([data-theme="dark"]) .qj-sidebar-heading{border-bottom-color:#e8e1d4}
+:root:not([data-theme="dark"]) .qj-sidebar-kicker{color:#9a7639}
+:root:not([data-theme="dark"]) .qj-sidebar-heading strong{color:#1d2b43}
+:root:not([data-theme="dark"]) .qj-sidebar-heading small{color:#778092}
+:root:not([data-theme="dark"]) .qj-sidebar-heading:after{color:rgba(177,138,69,.13)}
+:root:not([data-theme="dark"]) .qj-sidebar .qj-nav-link{color:#536176!important}
+:root:not([data-theme="dark"]) .qj-sidebar .qj-nav-link:hover{background:#eee8dc!important;color:#1d2b43!important}
+:root:not([data-theme="dark"]) .qj-sidebar .qj-nav-link.active{
+ background:linear-gradient(100deg,#f1e7d2,#faf5e9)!important;
+ border-color:#e6d6b5;color:#72572b!important;box-shadow:inset 3px 0 #b18a45!important
+}
+:root:not([data-theme="dark"]) .qj-sidebar .qj-nav-icon{background:#eee9df;color:#9a7639}
+:root:not([data-theme="dark"]) .qj-sidebar .qj-nav-link.active .qj-nav-icon{background:#e8d9b8;color:#74582b}
+:root:not([data-theme="dark"]) .qj-sidebar .qj-nav-user{border-top-color:#e8e1d4;color:#778092}
+:root:not([data-theme="dark"]) .qj-sidebar .qj-account-btn,
+:root:not([data-theme="dark"]) .qj-sidebar .qj-logout{
+ background:#f3efe7!important;border-color:#e5ddcf!important;color:#47546a!important
+}
+:root:not([data-theme="dark"]) .qj-sidebar .qj-account-btn:hover,
+:root:not([data-theme="dark"]) .qj-sidebar .qj-logout:hover{background:#eae3d6!important}
+:root:not([data-theme="dark"]) .qj-appbar{background:rgba(255,254,250,.96)!important}
+:root[data-theme="dark"] .qj-sidebar{
+ background:radial-gradient(ellipse at 15% 0%,rgba(177,138,69,.13),transparent 34%),linear-gradient(180deg,#1b2a42 0%,#121d30 100%)!important;
+ color:#e9edf3!important;border-right-color:#344052
+}
+:root[data-theme="dark"] .qj-sidebar-heading strong{color:#fff}
+:root[data-theme="dark"] .qj-sidebar-heading small{color:#aab5c5}
+:root[data-theme="dark"] .qj-sidebar .qj-nav-link{color:#c4ccda!important}
+:root[data-theme="dark"] .qj-sidebar .qj-nav-link:hover{background:rgba(255,255,255,.07)!important;color:#fff!important}
+:root[data-theme="dark"] .qj-sidebar .qj-nav-link.active{color:#f5d99e!important}
+:root[data-theme="dark"] .qj-sidebar .qj-nav-user{color:#aeb9c8}
+:root[data-theme="dark"] .qj-sidebar .qj-account-btn,
+:root[data-theme="dark"] .qj-sidebar .qj-logout{background:rgba(255,255,255,.06)!important;color:#e8edf4!important;border-color:rgba(255,255,255,.12)!important}
