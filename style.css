@@ -1975,3 +1975,52 @@ body:has(> .qj-sidebar) .container>*+*{margin-top:20px}
 :root[data-theme="dark"] .qj-sidebar .qj-nav-user{color:#aeb9c8}
 :root[data-theme="dark"] .qj-sidebar .qj-account-btn,
 :root[data-theme="dark"] .qj-sidebar .qj-logout{background:rgba(255,255,255,.06)!important;color:#e8edf4!important;border-color:rgba(255,255,255,.12)!important}
+
+
+/* TARGETS PAGE — dedicated student cards, independent of legacy table rules */
+.targets-page .targets-container{max-width:1380px;padding:clamp(18px,2.8vw,38px)}
+.targets-page .targets-hero{margin-bottom:22px;padding:clamp(24px,3.4vw,42px)}
+.targets-page .targets-toolbar,.targets-page .targets-control-panel,.targets-page .targets-panel{margin-bottom:20px}
+.targets-page .targets-students-list{display:grid;grid-template-columns:1fr;gap:16px}
+.targets-page .targets-student-card{min-width:0;padding:clamp(15px,2vw,22px);border:1px solid var(--qj-line,#e4dfd5);border-radius:20px;background:var(--qj-surface,#fffefa);box-shadow:0 10px 28px rgba(29,43,67,.065)}
+.targets-page .targets-student-head{display:flex;align-items:center;gap:13px;min-width:0;margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid var(--qj-line,#e4dfd5)}
+.targets-page .targets-student-avatar{display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;border-radius:14px;background:var(--qj-accent-soft,#f4ecd9);color:var(--qj-primary,#263b59);font-size:19px;font-weight:800}
+.targets-page .targets-student-identity{min-width:0}
+.targets-page .targets-student-identity h3{margin:0;color:var(--qj-ink,#26354b);font-size:16px;line-height:1.35;overflow-wrap:anywhere}
+.targets-page .targets-student-identity>span{display:block;margin-top:4px;color:var(--qj-muted,#778092);font-size:12px}
+.targets-page .targets-student-tag{margin-left:auto;padding:7px 11px;border:1px solid var(--qj-border,#e5ddcf);border-radius:999px;background:var(--qj-accent-soft,#f4ecd9);color:var(--qj-accent-dark,#80612d);font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+.targets-page .target-progress-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.targets-page .target-progress-card{min-width:0;padding:17px;border:1px solid var(--qj-line,#e4dfd5);border-radius:16px;background:linear-gradient(145deg,#fffefa,#f8f6f0)}
+.targets-page .target-progress-heading{align-items:center}
+.targets-page .target-progress-heading strong{font-size:clamp(20px,2vw,25px);font-variant-numeric:tabular-nums}
+.targets-page .target-progress-numbers>span,.targets-page .target-progress-breakdown>span{min-width:0}
+.targets-page .target-progress-numbers b,.targets-page .target-progress-breakdown b{font-variant-numeric:tabular-nums}
+.targets-page .target-progress-breakdown{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.targets-page .target-progress-breakdown>span{padding:8px;border-radius:10px;background:rgba(29,43,67,.045);line-height:1.5}
+.targets-page .target-progress-breakdown b{display:block;margin:3px 0 0}
+.targets-page .targets-empty{padding:34px 16px;border:1px dashed var(--qj-border);border-radius:16px;background:var(--qj-surface)}
+@media(max-width:760px){
+ .targets-page .targets-container{padding:16px 12px}
+ .targets-page .targets-student-card{padding:14px;border-radius:17px}
+ .targets-page .targets-student-tag{font-size:9px;padding:6px 8px}
+ .targets-page .target-progress-grid{grid-template-columns:minmax(0,1fr);gap:11px}
+ .targets-page .target-progress-card{padding:14px}
+ .targets-page .target-progress-breakdown{gap:6px}
+ .targets-page .target-progress-breakdown>span{padding:7px;font-size:10px}
+ .targets-page .target-progress-numbers{font-size:11px}
+}
+@media(max-width:380px){
+ .targets-page .targets-student-avatar{flex-basis:38px;width:38px;height:38px}
+ .targets-page .targets-student-identity h3{font-size:14px}
+ .targets-page .targets-student-tag{max-width:94px;white-space:normal;text-align:center}
+ .targets-page .target-progress-heading{align-items:flex-start;flex-direction:column}
+ .targets-page .target-status{max-width:100%}
+}
+:root[data-theme="dark"] .targets-page .targets-student-card{background:#1b2637;border-color:#344052}
+:root[data-theme="dark"] .targets-page .targets-student-head{border-color:#344052}
+:root[data-theme="dark"] .targets-page .targets-student-identity h3{color:#f1eee6}
+:root[data-theme="dark"] .targets-page .targets-student-identity>span{color:#aab5c5}
+:root[data-theme="dark"] .targets-page .targets-student-tag{background:#29364a;border-color:#465268;color:#e4c98f}
+:root[data-theme="dark"] .targets-page .target-progress-card{background:linear-gradient(145deg,#202d40,#192638);border-color:#3b485b}
+:root[data-theme="dark"] .targets-page .target-progress-breakdown>span{background:rgba(255,255,255,.055)}
+:root[data-theme="dark"] .targets-page .targets-empty{background:#1b2637;border-color:#465268}
