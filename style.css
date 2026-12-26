@@ -2028,3 +2028,9 @@ body:has(> .qj-sidebar) .container>*+*{margin-top:20px}
 
 /* Accessible touch-friendly No-Class Day student exclusions */
 .holiday-exclusion-field{display:grid;gap:10px;min-width:0}.holiday-exclusion-label{font-weight:750;color:var(--ink,#243247)}.holiday-exclusion-field>.photo-help{margin:0}.holiday-exclusion-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-height:300px;overflow:auto;overscroll-behavior:contain;padding:4px;border:1px solid var(--line,#e5dfd3);border-radius:16px;background:var(--surface,#fff)}.holiday-exclusion-option{display:flex;align-items:center;gap:12px;min-width:0;min-height:58px;padding:10px 12px;border:1px solid var(--line,#e5dfd3);border-radius:12px;background:var(--surface-soft,#faf8f3);cursor:pointer;touch-action:manipulation}.holiday-exclusion-option:has(input:checked){border-color:#168363;background:rgba(22,131,99,.09)}.holiday-exclusion-option input{width:22px;height:22px;flex:0 0 22px;margin:0;accent-color:#087a5b}.holiday-exclusion-option span{display:grid;gap:3px;min-width:0}.holiday-exclusion-option strong{font-size:14px;overflow-wrap:anywhere}.holiday-exclusion-option small{font-size:12px;color:var(--muted,#667085)}:root[data-theme="dark"] .holiday-exclusion-option{background:#202d40;border-color:#465268;color:#f3f5f8}:root[data-theme="dark"] .holiday-exclusion-list{background:#172334;border-color:#465268}:root[data-theme="dark"] .holiday-exclusion-option:has(input:checked){background:rgba(22,131,99,.2);border-color:#39a987}@media(max-width:600px){.holiday-exclusion-list{grid-template-columns:1fr;max-height:340px}.holiday-exclusion-option{min-height:62px}}
+
+
+/* Swalath countdown controls */
+.swalath-countdown-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;width:100%}
+.swalath-countdown-actions .btn{flex:1;min-width:140px}
+.swalath-countdown-actions #stopCounting{background:#fff1f0;color:#b42318;border:1px solid #f3c5c1}
