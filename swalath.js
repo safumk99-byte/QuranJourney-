@@ -1,6 +1,7 @@
 (()=>{'use strict';
 const $=id=>document.getElementById(id),A=window.QuranJourneyAuth;
 let students=[],records=[],mode='class_late',countingStarted=false,sessionSaved=false,countingTimer=null,sessionStartMs=0,sessionDurationMs=0,graceMinutes=5,sessionId=null,saveFailed=false;
+let commonCounterData=null,selectedCounterStudentIds=new Set(),counterKnownStudentIds=new Set(),counterSelectionInitialized=false,counterQueue=Promise.resolve(),pendingCounterRequests=0;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const msg=(t,bad=false)=>{const e=$('message');e.textContent=t;e.style.display='block';e.style.color=bad?'#b42318':'inherit';window.scrollTo({top:0,behavior:'smooth'})};
@@ -24,30 +25,59 @@ async function loadRecords(){
  }).join('')||'<tr><td colspan="8">No Swalath records found.</td></tr>';
 }
 
-async function loadCommonCounter(){
- let data;
- try{data=await A.api('/swalath/common-counter')}catch(e){$('commonRemaining').textContent='—';$('commonCounterStatus').textContent='Shared counter is temporarily unavailable.';$('commonStudentStatus').innerHTML='<p class="swalath-common-empty">Counter data could not be loaded.</p>';$('commonCountMinus').disabled=true;return;}
- const target=Number(data.target_count)||0,recited=Number(data.recited_count)||0,remaining=Number(data.remaining_count)||0;
- $('commonHighest').textContent=(Number(data.highest_student_remaining)||0).toLocaleString('en-IN');
+function renderCommonCounter(data=commonCounterData){
+ if(!data)return;
+ const studentsNow=data.students||[];
+ if(!counterSelectionInitialized){selectedCounterStudentIds=new Set(studentsNow.map(s=>String(s.student_id)));counterSelectionInitialized=true;}
+ for(const s of studentsNow){const id=String(s.student_id);if(!counterKnownStudentIds.has(id)&&counterSelectionInitialized)selectedCounterStudentIds.add(id);counterKnownStudentIds.add(id);}
+ const selected=studentsNow.filter(s=>selectedCounterStudentIds.has(String(s.student_id)));
+ const target=selected.reduce((n,s)=>n+Number(s.assigned_count||0),0);
+ const recited=selected.reduce((n,s)=>n+Number(s.recited_count||0),0);
+ const remaining=selected.reduce((n,s)=>n+Number(s.remaining_count||0),0);
+ const highest=Math.max(0,...selected.map(s=>Number(s.remaining_count)||0));
+ $('commonHighest').textContent=highest.toLocaleString('en-IN');
  $('commonRemaining').textContent=remaining.toLocaleString('en-IN');
  $('commonRecited').textContent=recited.toLocaleString('en-IN');
  $('commonTarget').textContent=target.toLocaleString('en-IN');
  $('commonProgressBar').style.width=(target?Math.min(100,recited/target*100):0)+'%';
- const done=data.students.filter(s=>s.completed),pending=data.students.filter(s=>!s.completed);
- $('commonStudentStatus').innerHTML=data.students.length?(
+ $('commonParticipantList').innerHTML=studentsNow.length?studentsNow.map(s=>{
+  const id=String(s.student_id),checked=selectedCounterStudentIds.has(id);
+  return '<label class="swalath-participant-option'+(checked?' is-selected':'')+'"><input type="checkbox" data-counter-student="'+esc(id)+'" '+(checked?'checked':'')+'><span><strong>'+esc(s.student_name)+'</strong><small>'+(s.completed?'Completed':Number(s.remaining_count).toLocaleString('en-IN')+' remaining')+'</small></span></label>';
+ }).join(''):'<p class="swalath-common-empty">No Swalath records yet.</p>';
+ const done=selected.filter(s=>s.completed),pending=selected.filter(s=>!s.completed);
+ $('commonStudentStatus').innerHTML=selected.length?(
   (done.length?'<div class="swalath-completed-banner">Completed ('+done.length+')</div>':'')+
   done.map(s=>'<div class="swalath-student-complete"><strong>'+esc(s.student_name)+'</strong><span>Completed ✓</span></div>').join('')+
   (pending.length?'<div class="swalath-pending-banner">Remaining ('+pending.length+')</div>':'')+
-  pending.map(s=>'<div class="swalath-student-pending"><strong>'+esc(s.student_name)+'</strong><span>'+s.remaining_count.toLocaleString('en-IN')+' remaining</span></div>').join('')
- ): '<p class="swalath-common-empty">No Swalath records yet.</p>';
- const noStudents=!data.students.length;
- $('commonCountMinus').disabled=remaining===0||noStudents;
- $('commonCounterStatus').textContent=remaining===0?(target?'All students have completed their Swalath.':'No Swalath is currently assigned.'):'One tap reduces each student’s remaining Swalath by one.';
+  pending.map(s=>'<div class="swalath-student-pending"><strong>'+esc(s.student_name)+'</strong><span>'+Number(s.remaining_count).toLocaleString('en-IN')+' remaining</span></div>').join('')
+ ): '<p class="swalath-common-empty">Select students who are reciting.</p>';
+ $('commonCountMinus').disabled=remaining===0||selected.length===0;
+ $('commonCounterStatus').textContent=!selected.length?'Select the participants before counting.':remaining===0?'All selected students have completed their Swalath.':pendingCounterRequests?'Count saved in the background…':'One tap reduces each selected student’s remaining Swalath by one.';
 }
-async function incrementCommonCounter(count){
- $('commonCountMinus').disabled=true;
- try{await A.api('/swalath/common-counter/count',{method:'POST',body:JSON.stringify({count})});await Promise.all([loadCommonCounter(),loadRecords()]);}
- catch(e){msg(e.message,true);await loadCommonCounter().catch(()=>{})}
+async function loadCommonCounter(){
+ try{commonCounterData=await A.api('/swalath/common-counter');renderCommonCounter()}
+ catch(e){$('commonRemaining').textContent='—';$('commonCounterStatus').textContent='Shared counter is temporarily unavailable.';$('commonStudentStatus').innerHTML='<p class="swalath-common-empty">Counter data could not be loaded.</p>';$('commonCountMinus').disabled=true}
+}
+function incrementCommonCounter(){
+ if(!commonCounterData)return;
+ const ids=[...selectedCounterStudentIds].filter(id=>(commonCounterData.students||[]).some(s=>String(s.student_id)===id&&Number(s.remaining_count)>0));
+ if(!ids.length)return;
+ const selected=new Set(ids);
+ commonCounterData={...commonCounterData,students:commonCounterData.students.map(s=>{
+  if(!selected.has(String(s.student_id))||Number(s.remaining_count)<=0)return s;
+  return {...s,recited_count:Number(s.recited_count||0)+1,remaining_count:Math.max(0,Number(s.remaining_count)-1),completed:Number(s.remaining_count)<=1};
+ })};
+ pendingCounterRequests++;
+ renderCommonCounter();
+ const send=()=>A.api('/swalath/common-counter/count',{method:'POST',body:JSON.stringify({count:1,student_ids:ids.map(Number)})});
+ counterQueue=counterQueue.then(send).then(()=>{}).catch(async e=>{
+  pendingCounterRequests=0;
+  await Promise.all([loadCommonCounter(),loadRecords()]);
+  msg('Could not save counter tap: '+e.message,true);
+ }).finally(()=>{
+  pendingCounterRequests=Math.max(0,pendingCounterRequests-1);
+  if(pendingCounterRequests===0)Promise.all([loadCommonCounter(),loadRecords()]);
+ });
 }
 async function refresh(){students=await A.api('/students');fillStudents();await Promise.all([loadRecords(),loadCommonCounter()])}
 $('className').addEventListener('change',()=>{if(!countingStarted)renderSession()});
@@ -72,7 +102,10 @@ $('addManual').addEventListener('click',async()=>{
   await Promise.all([loadRecords(),loadCommonCounter()]);msg('Swalath record added.');
  }catch(e){msg(e.message,true)}
 });
-$('commonCountMinus').addEventListener('click',()=>incrementCommonCounter(1));
+$('commonCountMinus').addEventListener('click',incrementCommonCounter);
+$('commonParticipantList').addEventListener('change',e=>{const input=e.target.closest('input[data-counter-student]');if(!input)return;const id=String(input.dataset.counterStudent);if(input.checked)selectedCounterStudentIds.add(id);else selectedCounterStudentIds.delete(id);renderCommonCounter()});
+$('selectAllCounterStudents').addEventListener('click',()=>{selectedCounterStudentIds=new Set((commonCounterData?.students||[]).map(s=>String(s.student_id)));renderCommonCounter()});
+$('clearCounterStudents').addEventListener('click',()=>{selectedCounterStudentIds.clear();renderCommonCounter()});
 $('commonCounterReset').addEventListener('click',async()=>{
  if(!confirm('Reset Assigned counts for all students to 0? Recited totals and recitation history will be kept. The current shared-counter undo history will be cleared.'))return;
  $('commonCounterReset').disabled=true;
