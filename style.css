@@ -2034,3 +2034,6 @@ body:has(> .qj-sidebar) .container>*+*{margin-top:20px}
 .swalath-countdown-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;width:100%}
 .swalath-countdown-actions .btn{flex:1;min-width:140px}
 .swalath-countdown-actions #stopCounting{background:#fff1f0;color:#b42318;border:1px solid #f3c5c1}
+
+/* Dashboard student photos in completion cards */
+.completion-avatar-photo{display:block;object-fit:cover;overflow:hidden;border:1px solid var(--qj-line,#e4dfd5);background:#f3f0e9}
