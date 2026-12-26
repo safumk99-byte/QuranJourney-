@@ -138,6 +138,7 @@ class SwalathRecord(Base):
     student_id: Mapped[int] = mapped_column(ForeignKey("students.id", ondelete="CASCADE"), index=True)
     category: Mapped[str] = mapped_column(String(20), index=True)  # class_late, tasbeeh, jamaah, manual
     record_date: Mapped[date] = mapped_column(Date, index=True)
+    session_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     description: Mapped[str] = mapped_column(String(240), default="")
     assigned_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     recited_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
@@ -625,6 +626,7 @@ class SwalathSessionInput(BaseModel):
     students: list[SwalathSessionStudent] = Field(max_length=500)
     countdown_duration_minutes: int | None = Field(default=None, ge=1, le=240)
     arrival_grace_minutes: int | None = Field(default=None, ge=0, le=240)
+    session_id: str | None = Field(default=None, min_length=1, max_length=36)
 
     @field_validator("class_name")
     @classmethod
@@ -1444,6 +1446,8 @@ def startup() -> None:
             conn.execute(sql_text("ALTER TABLE swalath_records ADD COLUMN jamaah_rakats INTEGER NULL"))
         if "absent" not in swalath_columns:
             conn.execute(sql_text("ALTER TABLE swalath_records ADD COLUMN absent BOOLEAN NOT NULL DEFAULT FALSE"))
+        if "session_id" not in swalath_columns:
+            conn.execute(sql_text("ALTER TABLE swalath_records ADD COLUMN session_id VARCHAR(36) NULL"))
     # Additive auth-version migration for existing accounts.
     from sqlalchemy import inspect
     if "auth_token_version" not in {c["name"] for c in inspect(engine).get_columns("users")}:
@@ -2213,21 +2217,30 @@ def save_swalath_session(data: SwalathSessionInput, user: User = Depends(require
     if countdown_mode:
         students = [student for student in students if student.id in set(ids)]
     by_id = {item.student_id: item for item in data.students}
-    # Countdown registers may be saved in batches: a teacher can stop once,
-    # then add students who arrive later. Existing student records are immutable
-    # and are skipped, so retries never rewrite arrival times or recitation data.
-    existing_ids = set(db.scalars(select(SwalathRecord.student_id).where(
-        SwalathRecord.student_id.in_(ids),
-        SwalathRecord.category == data.category,
-        SwalathRecord.record_date == data.record_date
-    )).all())
-    if existing_ids and not countdown_mode:
-        raise HTTPException(
-            status_code=409,
-            detail="This class register has already been saved for this date. Review the existing records instead of saving it again."
-        )
+    # Each countdown has its own stable session ID. Repeated submissions of
+    # that same session are idempotent, while a new countdown on the same date
+    # can create a separate record for the same student.
+    existing_ids = set()
     if countdown_mode:
+        if not data.session_id:
+            raise HTTPException(status_code=422, detail="Countdown session ID is required")
+        existing_ids = set(db.scalars(select(SwalathRecord.student_id).where(
+            SwalathRecord.session_id == data.session_id,
+            SwalathRecord.category == data.category,
+            SwalathRecord.record_date == data.record_date
+        )).all())
         students = [student for student in students if student.id not in existing_ids]
+    else:
+        existing_ids = set(db.scalars(select(SwalathRecord.student_id).where(
+            SwalathRecord.student_id.in_(ids),
+            SwalathRecord.category == data.category,
+            SwalathRecord.record_date == data.record_date
+        )).all())
+        if existing_ids:
+            raise HTTPException(
+                status_code=409,
+                detail="This class register has already been saved for this date. Review the existing records instead of saving it again."
+            )
     saved = 0
     for student in students:
         item = by_id[student.id]
@@ -2248,6 +2261,7 @@ def save_swalath_session(data: SwalathSessionInput, user: User = Depends(require
             student_id=student.id,
             category=data.category,
             record_date=data.record_date,
+            session_id=data.session_id if countdown_mode else None,
             description=("Absent" if item.absent else ("Late arrival" if data.category == "class_late" else "Late for Tasbeeh")),
             arrival_time=saved_arrival,
             late_minutes=late,
