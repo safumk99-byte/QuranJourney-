@@ -2,6 +2,7 @@
 const $=id=>document.getElementById(id),A=window.QuranJourneyAuth;
 let students=[],records=[],mode='class_late',countingStarted=false,sessionSaved=false,countingTimer=null,sessionStartMs=0,sessionDurationMs=0,graceMinutes=5,sessionId=null,saveFailed=false;
 let commonCounterData=null,selectedCounterStudentIds=new Set(),counterKnownStudentIds=new Set(),counterSelectionInitialized=false,counterQueue=Promise.resolve(),pendingCounterRequests=0;
+let sharedCounterTapSequence=0,completionNotices=[];
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const msg=(t,bad=false)=>{const e=$('message');e.textContent=t;e.style.display='block';e.style.color=bad?'#b42318':'inherit';window.scrollTo({top:0,behavior:'smooth'})};
@@ -25,6 +26,12 @@ async function loadRecords(){
  }).join('')||'<tr><td colspan="8">No Swalath records found.</td></tr>';
 }
 
+function renderCompletionNotices(){
+ completionNotices=completionNotices.filter(item=>item.expiresAt>sharedCounterTapSequence);
+ const box=$('swalathCompletionNotice');
+ box.hidden=!completionNotices.length;
+ box.innerHTML=completionNotices.map(item=>'<div class="swalath-completion-toast" data-completion-student="'+esc(item.studentId)+'"><span class="swalath-completion-check" aria-hidden="true">✓</span><span><strong>'+esc(item.studentName)+'</strong><small>Completed Swalath</small></span><span class="swalath-completion-countdown">'+(item.expiresAt-sharedCounterTapSequence)+' counts</span></div>').join('');
+}
 function renderCommonCounter(data=commonCounterData){
  if(!data)return;
  const studentsNow=data.students||[];
@@ -51,6 +58,7 @@ function renderCommonCounter(data=commonCounterData){
   (pending.length?'<div class="swalath-pending-banner">Remaining ('+pending.length+')</div>':'')+
   pending.map(s=>'<div class="swalath-student-pending"><strong>'+esc(s.student_name)+'</strong><span>'+Number(s.remaining_count).toLocaleString('en-IN')+' remaining</span></div>').join('')
  ): '<p class="swalath-common-empty">Select students who are reciting.</p>';
+ renderCompletionNotices();
  $('commonCountMinus').disabled=remaining===0||selected.length===0;
  $('commonCounterStatus').textContent=!selected.length?'Select the participants before counting.':remaining===0?'All selected students have completed their Swalath.':pendingCounterRequests?'Count saved in the background…':'One tap reduces each selected student’s remaining Swalath by one.';
 }
@@ -63,6 +71,9 @@ function incrementCommonCounter(){
  const ids=[...selectedCounterStudentIds].filter(id=>(commonCounterData.students||[]).some(s=>String(s.student_id)===id&&Number(s.remaining_count)>0));
  if(!ids.length)return;
  const selected=new Set(ids);
+ sharedCounterTapSequence++;
+ for(const s of commonCounterData.students){const id=String(s.student_id);if(selected.has(id)&&Number(s.remaining_count)===1){completionNotices=completionNotices.filter(item=>item.studentId!==id);completionNotices.push({studentId:id,studentName:s.student_name,expiresAt:sharedCounterTapSequence+5});}}
+ renderCompletionNotices();
  commonCounterData={...commonCounterData,students:commonCounterData.students.map(s=>{
   if(!selected.has(String(s.student_id))||Number(s.remaining_count)<=0)return s;
   return {...s,recited_count:Number(s.recited_count||0)+1,remaining_count:Math.max(0,Number(s.remaining_count)-1),completed:Number(s.remaining_count)<=1};
