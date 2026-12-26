@@ -678,6 +678,7 @@ class SwalathReciteInput(BaseModel):
 
 class SwalathCommonCounterInput(BaseModel):
     count: int = Field(ge=-10000000, le=10000000)
+    student_ids: list[int] | None = Field(default=None, min_length=1, max_length=500)
 
     @field_validator("count")
     @classmethod
@@ -2461,6 +2462,12 @@ def count_swalath_common_counter(data: SwalathCommonCounterInput, user: User = D
         db.add(state)
         db.flush()
     rows, students = _swalath_common_counter_snapshot(db)
+    if data.count > 0 and data.student_ids is not None:
+        requested_ids = set(data.student_ids)
+        available_ids = {item["student_id"] for item in students}
+        if not requested_ids or not requested_ids.issubset(available_ids):
+            raise HTTPException(status_code=422, detail="Select valid students with Swalath records.")
+        students = [item for item in students if item["student_id"] in requested_ids]
     highest_student_remaining = max((item["remaining_count"] for item in students), default=0)
     state.target_count = highest_student_remaining + state.recited_count
 
