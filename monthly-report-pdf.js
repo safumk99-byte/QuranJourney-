@@ -32,15 +32,18 @@ function bind(){
    }));
    const body=document.body;
    const month=body.dataset.reportMonth||'monthly';
+   const monthDate=/^\\d{4}-\\d{2}$/.test(month)?new Date(Number(month.slice(0,4)),Number(month.slice(5,7))-1,1):null;
+   const monthLabel=monthDate?monthDate.toLocaleDateString('en-IN',{month:'long',year:'numeric'}):'Monthly';
+   const monthSlug=monthLabel.replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'');
    const isRanking=body.dataset.reportType==='ranking';
    const orientation=body.dataset.pdfOrientation==='landscape'?'landscape':'portrait';
    const options={
     margin:6,
-    filename:(isRanking?'Monthly-Ranking-':'Monthly-Quran-Progress-')+month+'.pdf',
+    filename:(isRanking?'Monthly-Ranking-':'Monthly-Quran-Progress-')+monthSlug+'.pdf',
     image:{type:'jpeg',quality:0.96},
     html2canvas:{scale:2,useCORS:true,allowTaint:false,backgroundColor:'#ffffff',scrollX:0,scrollY:0,windowWidth:1123,width:1055,onclone:clonedDoc=>{
      const clonedTarget=clonedDoc.getElementById('pdfContent');
-     if(clonedTarget){clonedTarget.style.width='1055px';clonedTarget.style.maxWidth='1055px';clonedTarget.style.minWidth='0';clonedTarget.style.boxSizing='border-box';clonedTarget.style.overflow='visible'}
+     if(clonedTarget){clonedTarget.style.width='1055px';clonedTarget.style.maxWidth='1055px';clonedTarget.style.minWidth='0';clonedTarget.style.boxSizing='border-box';clonedTarget.style.overflow='visible';const monthHeading=clonedDoc.createElement('div');monthHeading.textContent='Report Month: '+monthLabel;monthHeading.style.cssText='font:700 15px Arial,sans-serif;color:#174b38;padding:0 0 8px;margin:0 0 10px;border-bottom:1px solid #d5e4da';clonedTarget.insertBefore(monthHeading,clonedTarget.firstChild)}
      clonedDoc.body.style.width='1055px';clonedDoc.body.style.minWidth='0';clonedDoc.body.style.margin='0';clonedDoc.body.style.overflow='visible';
     }},
     jsPDF:{unit:'mm',format:'a4',orientation,compress:true},
