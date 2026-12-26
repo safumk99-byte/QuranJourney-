@@ -36,6 +36,11 @@
       <div class="swalath-common-meta"><span>Highest individual remaining <strong id="commonHighest">0</strong></span></div>
       <div class="swalath-common-progress"><span id="commonProgressBar"></span></div>
       <div class="swalath-common-meta"><span>Recited <strong id="commonRecited">0</strong></span><span>Target <strong id="commonTarget">0</strong></span></div>
+      <div class="swalath-participant-picker">
+        <div class="swalath-participant-picker-head"><strong>Who is reciting now?</strong><div><button type="button" class="mini-btn" id="selectAllCounterStudents">Select all</button><button type="button" class="mini-btn" id="clearCounterStudents">Clear</button></div></div>
+        <p>Select only the students participating in this group recitation. One tap reduces each selected student by one.</p>
+        <div id="commonParticipantList" class="swalath-participant-list" role="group" aria-label="Students participating in this recitation"><span class="swalath-common-empty">Loading students…</span></div>
+      </div>
       <div class="swalath-common-actions">
         <button class="btn counter-minus" id="commonCountMinus" type="button" aria-label="Recite one Swalath"><span aria-hidden="true">−1</span><small>RECITE 1</small></button>
         <button class="btn secondary" id="commonCounterReset" type="button">Reset assigned</button>
@@ -77,7 +82,7 @@
   </section>
   <footer>Quran Journey <span>•</span> Swalath</footer>
 </main>
-<script src="./swalath.js?v=stop-countdown-20261226"></script>
+<script src="./swalath.js?v=participant-fast-counter-20261226"></script>
 <script src="./nav.js"></script>
 <script src="./theme.js?v=dark-mode-20261027"></script>
 </body>

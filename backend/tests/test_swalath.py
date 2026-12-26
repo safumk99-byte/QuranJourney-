@@ -496,3 +496,45 @@ def test_swalath_countdown_register_can_save_new_arrivals_without_overwriting_ex
     assert len(first_student_rows) == 2
     assert {row["arrival_time"] for row in first_student_rows} == {"07:10", "07:25"}
     assert any(row["recited_count"] == 10 and row["assigned_count"] == 50 for row in first_student_rows)
+
+
+def test_swalath_common_counter_only_decrements_selected_participants(client):
+    headers = login(client)
+    one = create_student(client, headers, "SWL-SELECT-01", "Selected One")
+    two = create_student(client, headers, "SWL-SELECT-02", "Not Selected Two")
+    three = create_student(client, headers, "SWL-SELECT-03", "Selected Three")
+    for student, amount in ((one, 5), (two, 9), (three, 4)):
+        created = client.post("/swalath/records", headers=headers, json={
+            "student_id": student["id"], "category": "manual", "record_date": "2026-12-26",
+            "description": "Participant selection test", "assigned_count": amount, "recited_count": 0,
+        })
+        assert created.status_code == 201, created.text
+
+    response = client.post("/swalath/common-counter/count", headers=headers, json={
+        "count": 1, "student_ids": [one["id"], three["id"]]
+    })
+    assert response.status_code == 200, response.text
+    by_id = {item["student_id"]: item for item in response.json()["students"]}
+    assert by_id[one["id"]]["remaining_count"] == 4
+    assert by_id[two["id"]]["remaining_count"] == 9
+    assert by_id[three["id"]]["remaining_count"] == 3
+
+    invalid = client.post("/swalath/common-counter/count", headers=headers, json={
+        "count": 1, "student_ids": [999999]
+    })
+    assert invalid.status_code == 422
+
+
+def test_swalath_common_counter_defaults_to_all_students_when_selection_omitted(client):
+    headers = login(client)
+    one = create_student(client, headers, "SWL-ALL-01", "Default All One")
+    two = create_student(client, headers, "SWL-ALL-02", "Default All Two")
+    for student in (one, two):
+        created = client.post("/swalath/records", headers=headers, json={
+            "student_id": student["id"], "category": "manual", "record_date": "2026-12-26",
+            "description": "Legacy all-student compatibility", "assigned_count": 2, "recited_count": 0,
+        })
+        assert created.status_code == 201, created.text
+    response = client.post("/swalath/common-counter/count", headers=headers, json={"count": 1})
+    assert response.status_code == 200, response.text
+    assert all(item["remaining_count"] == 1 for item in response.json()["students"])
