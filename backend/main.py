@@ -2226,6 +2226,7 @@ def save_swalath_session(data: SwalathSessionInput, user: User = Depends(require
             raise HTTPException(status_code=422, detail="Countdown session ID is required")
         existing_ids = set(db.scalars(select(SwalathRecord.student_id).where(
             SwalathRecord.session_id == data.session_id,
+            SwalathRecord.student_id.in_(ids),
             SwalathRecord.category == data.category,
             SwalathRecord.record_date == data.record_date
         )).all())
