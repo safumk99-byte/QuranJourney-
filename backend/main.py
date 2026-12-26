@@ -2213,19 +2213,21 @@ def save_swalath_session(data: SwalathSessionInput, user: User = Depends(require
     if countdown_mode:
         students = [student for student in students if student.id in set(ids)]
     by_id = {item.student_id: item for item in data.students}
-    # A daily timed register is immutable after its first successful save.
-    # This also makes retries after a lost network response safe: they cannot
-    # silently rewrite arrival times or assigned counts.
-    existing_ids = db.scalars(select(SwalathRecord.student_id).where(
+    # Countdown registers may be saved in batches: a teacher can stop once,
+    # then add students who arrive later. Existing student records are immutable
+    # and are skipped, so retries never rewrite arrival times or recitation data.
+    existing_ids = set(db.scalars(select(SwalathRecord.student_id).where(
         SwalathRecord.student_id.in_(ids),
         SwalathRecord.category == data.category,
         SwalathRecord.record_date == data.record_date
-    )).all()
-    if existing_ids:
+    )).all())
+    if existing_ids and not countdown_mode:
         raise HTTPException(
             status_code=409,
             detail="This class register has already been saved for this date. Review the existing records instead of saving it again."
         )
+    if countdown_mode:
+        students = [student for student in students if student.id not in existing_ids]
     saved = 0
     for student in students:
         item = by_id[student.id]
@@ -2256,7 +2258,7 @@ def save_swalath_session(data: SwalathSessionInput, user: User = Depends(require
         db.add(row)
         saved += 1
     db.commit()
-    return {"saved_students": saved, "category": data.category, "date": data.record_date.isoformat()}
+    return {"saved_students": saved, "already_saved_students": len(existing_ids), "category": data.category, "date": data.record_date.isoformat()}
 
 
 @app.get("/swalath/records")
