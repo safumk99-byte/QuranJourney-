@@ -436,3 +436,45 @@ def test_swalath_countdown_saves_only_arrived_students_and_applies_grace_window(
     assert by_id[arrived_early["id"]]["assigned_count"] == 0
     assert by_id[arrived_late["id"]]["assigned_count"] == 30
     assert absent["id"] not in by_id
+
+
+def test_swalath_countdown_register_can_save_new_arrivals_without_overwriting_existing_records(client):
+    headers = login(client)
+    first = create_student(client, headers, "SWL-CD-04", "First Arrival")
+    second = create_student(client, headers, "SWL-CD-05", "Later Arrival")
+    payload = {
+        "category": "class_late", "class_name": "Morning Class", "record_date": "2026-12-26",
+        "countdown_duration_minutes": 20, "arrival_grace_minutes": 5,
+        "students": [{"student_id": first["id"], "present": True, "arrival_time": "07:10", "late_minutes": 5}],
+    }
+    initial = client.post("/swalath/session", headers=headers, json=payload)
+    assert initial.status_code == 200, initial.text
+    assert initial.json()["saved_students"] == 1
+
+    first_record = client.get("/swalath/records?category=class_late", headers=headers).json()[0]
+    recited = client.post(f"/swalath/records/{first_record['id']}/recite", headers=headers, json={"count": 10})
+    assert recited.status_code == 200
+
+    later = client.post("/swalath/session", headers=headers, json={
+        **payload,
+        "students": [
+            {"student_id": first["id"], "present": True, "arrival_time": "07:10", "late_minutes": 5},
+            {"student_id": second["id"], "present": True, "arrival_time": "07:16", "late_minutes": 11},
+        ],
+    })
+    assert later.status_code == 200, later.text
+    assert later.json()["saved_students"] == 1
+    assert later.json()["already_saved_students"] == 1
+
+    rows = client.get("/swalath/records?category=class_late", headers=headers).json()
+    by_id = {row["student_id"]: row for row in rows}
+    assert by_id[first["id"]]["arrival_time"] == "07:10"
+    assert by_id[first["id"]]["assigned_count"] == 50
+    assert by_id[first["id"]]["recited_count"] == 10
+    assert by_id[second["id"]]["arrival_time"] == "07:16"
+    assert by_id[second["id"]]["assigned_count"] == 110
+
+    retry = client.post("/swalath/session", headers=headers, json=payload)
+    assert retry.status_code == 200, retry.text
+    assert retry.json()["saved_students"] == 0
+    assert retry.json()["already_saved_students"] == 1
