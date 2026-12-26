@@ -423,6 +423,7 @@ def test_swalath_countdown_saves_only_arrived_students_and_applies_grace_window(
         "record_date": "2026-12-24",
         "countdown_duration_minutes": 20,
         "arrival_grace_minutes": 5,
+        "session_id": "countdown-grace-test",
         "students": [
             {"student_id": arrived_early["id"], "present": True, "arrival_time": "07:02", "late_minutes": 0},
             {"student_id": arrived_late["id"], "present": True, "arrival_time": "07:08", "late_minutes": 3},
