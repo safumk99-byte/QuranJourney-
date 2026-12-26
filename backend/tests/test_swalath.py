@@ -445,6 +445,7 @@ def test_swalath_countdown_register_can_save_new_arrivals_without_overwriting_ex
     payload = {
         "category": "class_late", "class_name": "Morning Class", "record_date": "2026-12-26",
         "countdown_duration_minutes": 20, "arrival_grace_minutes": 5,
+        "session_id": "countdown-session-001",
         "students": [{"student_id": first["id"], "present": True, "arrival_time": "07:10", "late_minutes": 5}],
     }
     initial = client.post("/swalath/session", headers=headers, json=payload)
@@ -478,3 +479,19 @@ def test_swalath_countdown_register_can_save_new_arrivals_without_overwriting_ex
     assert retry.status_code == 200, retry.text
     assert retry.json()["saved_students"] == 0
     assert retry.json()["already_saved_students"] == 1
+
+    # A new Start creates a fresh session on the same date. The same student
+    # may therefore receive a separate record without altering the old one.
+    next_session = client.post("/swalath/session", headers=headers, json={
+        **payload,
+        "session_id": "countdown-session-002",
+        "students": [{"student_id": first["id"], "present": True, "arrival_time": "07:25", "late_minutes": 20}],
+    })
+    assert next_session.status_code == 200, next_session.text
+    assert next_session.json()["saved_students"] == 1
+    assert next_session.json()["already_saved_students"] == 0
+    rows = client.get("/swalath/records?category=class_late", headers=headers).json()
+    first_student_rows = [row for row in rows if row["student_id"] == first["id"]]
+    assert len(first_student_rows) == 2
+    assert {row["arrival_time"] for row in first_student_rows} == {"07:10", "07:25"}
+    assert any(row["recited_count"] == 10 and row["assigned_count"] == 50 for row in first_student_rows)
