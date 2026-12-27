@@ -1891,14 +1891,14 @@ def create_parent(data: ParentInput, user: User = Depends(require_teacher), db: 
 
 @app.get("/parents")
 def list_parent_accounts(user: User = Depends(require_teacher), db: Session = Depends(get_db)):
-    """List parent login accounts and their linked active students for teacher administration."""
+    """List parent accounts and linked active students for teacher password administration."""
     parents = db.scalars(
         select(User).where(User.role == "parent", User.is_active.is_(True)).order_by(User.login_id)
     ).all()
     result = []
     for parent in parents:
-        student_names = db.scalars(
-            select(Student.name)
+        linked_students = db.execute(
+            select(Student.id, Student.name)
             .join(ParentStudent, ParentStudent.student_id == Student.id)
             .where(ParentStudent.parent_user_id == parent.id, Student.is_active.is_(True))
             .order_by(Student.name)
@@ -1906,7 +1906,8 @@ def list_parent_accounts(user: User = Depends(require_teacher), db: Session = De
         result.append({
             "id": parent.id,
             "login_id": parent.login_id,
-            "linked_students": student_names,
+            "linked_students": [name for _, name in linked_students],
+            "linked_student_details": [{"id": student_id, "name": name} for student_id, name in linked_students],
         })
     return result
 
