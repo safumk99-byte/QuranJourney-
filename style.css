@@ -2075,3 +2075,12 @@ body:has(> .qj-sidebar) .container>*+*{margin-top:20px}
 .parent-reset-empty{padding:20px;border:1px dashed var(--line,#d8d5c9);border-radius:16px}
 .parent-reset-empty p{margin:6px 0 0;color:var(--muted,#718078)}
 @media(max-width:600px){.parent-account-row{padding:16px;border-radius:15px}.parent-reset-form button{width:100%;min-height:48px}.parent-reset-heading #refreshParentAccounts{min-height:44px}}
+
+
+/* Compact student-select Parent password reset */
+.parent-reset-simple-form{display:grid;gap:14px;max-width:560px;margin-top:16px}
+.parent-reset-simple-form label{display:grid;gap:7px;font-weight:700}
+.parent-reset-simple-form select,.parent-reset-simple-form input{width:100%;min-width:0;box-sizing:border-box}
+.parent-reset-simple-form button{justify-self:start;min-height:48px}
+.parent-reset-login-info{margin:0;padding:11px 13px;border-radius:10px;background:var(--soft,#f1f5ef);font-weight:700;overflow-wrap:anywhere}
+@media(max-width:600px){.parent-reset-simple-form button{width:100%}}
