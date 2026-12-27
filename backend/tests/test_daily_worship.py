@@ -20,8 +20,8 @@ def test_daily_worship_register_bulk_save_and_monthly_conversion(client):
         "worship_date": day,
         "class_name": "Worship Class",
         "records": [
-            {"student_id": students[0]["id"], "subh": True, "zuhr": True, "asr": True, "maghrib": True, "isha": True, "hadad": True, "tasbeeh": True},
-            {"student_id": students[1]["id"], "subh": True, "zuhr": False, "asr": True, "maghrib": False, "isha": True, "hadad": False, "tasbeeh": True},
+            {"student_id": students[0]["id"], "subh_status": "present", "zuhr_status": "present", "asr_status": "present", "maghrib_status": "present", "isha_status": "present", "hadad": True, "tasbeeh": True},
+            {"student_id": students[1]["id"], "subh_status": "present", "zuhr_status": "absent", "asr_status": "masbooq", "maghrib_status": "leave", "isha_status": "present", "hadad": False, "tasbeeh": True},
         ],
     }
     saved = client.put("/worship/daily", headers=headers, json=payload)
@@ -32,14 +32,14 @@ def test_daily_worship_register_bulk_save_and_monthly_conversion(client):
     assert loaded.status_code == 200
     assert len(loaded.json()["students"]) == 2
     assert all(row["recorded"] for row in loaded.json()["students"])
-    assert loaded.json()["students"][0]["subh"] is True
+    assert loaded.json()["students"][0]["subh_status"] == "present"\n    assert loaded.json()["students"][1]["asr_status"] == "masbooq"
 
     # Re-saving the same date updates the existing records rather than duplicating them.
-    payload["records"][0]["subh"] = False
+    payload["records"][0]["subh_status"] = "absent"
     updated = client.put("/worship/daily", headers=headers, json=payload)
     assert updated.status_code == 200
     check = client.get(f"/worship/daily?date={day}&class_name=Worship%20Class", headers=headers).json()
-    assert check["students"][0]["subh"] is False
+    assert check["students"][0]["subh_status"] == "absent"
 
     # Student one: 20/25 after the update (all except Subh); score is converted to 10.
     ranking = client.get("/points/monthly-ranking?year=2026&month=12", headers=headers)
@@ -56,6 +56,18 @@ def test_daily_worship_register_rejects_students_from_another_class(client):
     response = client.put("/worship/daily", headers=headers, json={
         "worship_date": date(2026, 12, 4).isoformat(),
         "class_name": "Class A",
-        "records": [{"student_id": student["id"], "subh": True}],
+        "records": [{"student_id": student["id"], "subh_status": "present"}],
+    })
+    assert response.status_code == 422
+
+
+def test_daily_worship_rejects_invalid_prayer_status(client):
+    headers = login(client)
+    student = client.post("/students", headers=headers, json={
+        "student_code": "WOR-004", "name": "Invalid Status Student", "class_name": "Class A"
+    }).json()
+    response = client.put("/worship/daily", headers=headers, json={
+        "worship_date": "2026-12-05", "class_name": "Class A",
+        "records": [{"student_id": student["id"], "subh_status": "half"}],
     })
     assert response.status_code == 422
