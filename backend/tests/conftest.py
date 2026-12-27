@@ -22,6 +22,7 @@ def client():
     main.Base.metadata.create_all(bind=main.engine)
     with main.SessionLocal() as db:
         db.add(main.User(login_id="test_teacher", password_hash=main.password_hash.hash("Test-Teacher-Password-123!"), role="teacher"))
+        db.add(main.User(login_id="test_parent", password_hash=main.password_hash.hash("Test-Parent-Password-123!"), role="parent"))
         db.commit()
     with TestClient(main.app) as test_client:
         yield test_client
