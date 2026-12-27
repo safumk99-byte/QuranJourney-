@@ -1924,8 +1924,8 @@ def get_push_public_key():
 
 @app.post("/push/subscribe", status_code=201)
 def subscribe_push(data: PushSubscriptionInput, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    if user.role not in {"parent", "teacher"}:
-        raise HTTPException(status_code=403, detail="Push subscription is not available for this account")
+    if user.role != "parent":
+        raise HTTPException(status_code=403, detail="Push subscriptions are available only for Parent accounts")
     p256dh, auth_key = data.keys.get("p256dh", ""), data.keys.get("auth", "")
     if not p256dh or not auth_key or len(p256dh) > 255 or len(auth_key) > 255:
         raise HTTPException(status_code=422, detail="Invalid push subscription keys")
