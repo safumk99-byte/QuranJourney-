@@ -117,6 +117,11 @@ class DailyWorshipRecord(Base):
     asr: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     maghrib: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     isha: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    subh_status: Mapped[str] = mapped_column(String(12), default="absent", nullable=False)
+    zuhr_status: Mapped[str] = mapped_column(String(12), default="absent", nullable=False)
+    asr_status: Mapped[str] = mapped_column(String(12), default="absent", nullable=False)
+    maghrib_status: Mapped[str] = mapped_column(String(12), default="absent", nullable=False)
+    isha_status: Mapped[str] = mapped_column(String(12), default="absent", nullable=False)
     hadad: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     tasbeeh: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
@@ -790,13 +795,21 @@ class MonthlyCharacterPointsInput(BaseModel):
 
 class DailyWorshipStudentInput(BaseModel):
     student_id: int = Field(gt=0)
-    subh: bool = False
-    zuhr: bool = False
-    asr: bool = False
-    maghrib: bool = False
-    isha: bool = False
+    subh_status: str = "absent"
+    zuhr_status: str = "absent"
+    asr_status: str = "absent"
+    maghrib_status: str = "absent"
+    isha_status: str = "absent"
     hadad: bool = False
     tasbeeh: bool = False
+
+    @field_validator("subh_status", "zuhr_status", "asr_status", "maghrib_status", "isha_status")
+    @classmethod
+    def validate_prayer_status(cls, value: str) -> str:
+        value = value.strip().lower()
+        if value not in {"present", "absent", "leave", "masbooq"}:
+            raise ValueError("Prayer status must be Present, Absent, Leave or Masbooq")
+        return value
 
 class DailyWorshipBulkInput(BaseModel):
     worship_date: date
@@ -1473,6 +1486,14 @@ def startup() -> None:
             conn.execute(sql_text("ALTER TABLE swalath_records ADD COLUMN absent BOOLEAN NOT NULL DEFAULT FALSE"))
         if "session_id" not in swalath_columns:
             conn.execute(sql_text("ALTER TABLE swalath_records ADD COLUMN session_id VARCHAR(36) NULL"))
+    # Additive prayer-status migration; preserve legacy worship records.
+    worship_columns = {c["name"] for c in inspect(engine).get_columns("daily_worship_records")}
+    with engine.begin() as conn:
+        for prayer in ("subh", "zuhr", "asr", "maghrib", "isha"):
+            column = prayer + "_status"
+            if column not in worship_columns:
+                conn.execute(sql_text(f"ALTER TABLE daily_worship_records ADD COLUMN {column} VARCHAR(12) NOT NULL DEFAULT 'absent'"))
+                conn.execute(sql_text(f"UPDATE daily_worship_records SET {column} = CASE WHEN {prayer} = TRUE THEN 'present' ELSE 'absent' END"))
     # Additive auth-version migration for existing accounts.
     from sqlalchemy import inspect
     if "auth_token_version" not in {c["name"] for c in inspect(engine).get_columns("users")}:
@@ -2693,7 +2714,8 @@ def get_daily_worship(worship_date: date = Query(alias="date"), class_name: str 
     ids = [student.id for student in students]
     rows = db.scalars(select(DailyWorshipRecord).where(DailyWorshipRecord.worship_date == worship_date, DailyWorshipRecord.student_id.in_(ids))).all() if ids else []
     by_student = {row.student_id: row for row in rows}
-    fields = ("subh", "zuhr", "asr", "maghrib", "isha", "hadad", "tasbeeh")
+    prayer_fields = ("subh", "zuhr", "asr", "maghrib", "isha")
+    fields = ("hadad", "tasbeeh")
     return {
         "date": worship_date.isoformat(),
         "class_name": class_name,
@@ -2702,6 +2724,7 @@ def get_daily_worship(worship_date: date = Query(alias="date"), class_name: str 
             "student_code": student.student_code,
             "name": student.name,
             "recorded": student.id in by_student,
+            **({field + "_status": getattr(by_student[student.id], field + "_status") for field in prayer_fields} if student.id in by_student else {field + "_status": "absent" for field in prayer_fields}),
             **({field: bool(getattr(by_student[student.id], field)) for field in fields} if student.id in by_student else {field: False for field in fields})
         } for student in students]
     }
@@ -2716,7 +2739,8 @@ def save_daily_worship(data: DailyWorshipBulkInput, user: User = Depends(require
     students = db.scalars(select(Student).where(Student.id.in_(student_ids), Student.is_active.is_(True), Student.class_name == data.class_name)).all()
     if len(students) != len(student_ids):
         raise HTTPException(status_code=422, detail="One or more students do not belong to the selected active class")
-    fields = ("subh", "zuhr", "asr", "maghrib", "isha", "hadad", "tasbeeh")
+    prayer_fields = ("subh_status", "zuhr_status", "asr_status", "maghrib_status", "isha_status")
+    fields = ("hadad", "tasbeeh")
     existing = db.scalars(select(DailyWorshipRecord).where(DailyWorshipRecord.worship_date == data.worship_date, DailyWorshipRecord.student_id.in_(student_ids))).all()
     by_student = {row.student_id: row for row in existing}
     for item in data.records:
@@ -2724,8 +2748,13 @@ def save_daily_worship(data: DailyWorshipBulkInput, user: User = Depends(require
         if row is None:
             row = DailyWorshipRecord(student_id=item.student_id, worship_date=data.worship_date)
             db.add(row)
+        for field in prayer_fields:
+            setattr(row, field, getattr(item, field))
         for field in fields:
             setattr(row, field, getattr(item, field))
+        # Keep legacy boolean columns synchronized for older consumers.
+        for prayer in ("subh", "zuhr", "asr", "maghrib", "isha"):
+            setattr(row, prayer, getattr(item, prayer + "_status") == "present")
     db.commit()
     return {"date": data.worship_date.isoformat(), "class_name": data.class_name, "saved_students": len(student_ids), "status": "saved"}
 
@@ -2761,7 +2790,8 @@ def monthly_points_ranking(year: int = Query(ge=2000, le=2100), month: int = Que
     worship_totals = {}
     worship_weights = {"subh": 5, "zuhr": 4, "asr": 4, "maghrib": 4, "isha": 4, "hadad": 2, "tasbeeh": 2}
     for record in worship_rows:
-        earned = sum(weight for field, weight in worship_weights.items() if getattr(record, field))
+        earned = sum(worship_weights[prayer] for prayer in ("subh", "zuhr", "asr", "maghrib", "isha") if getattr(record, prayer + "_status", "present" if getattr(record, prayer) else "absent") == "present")
+        earned += sum(worship_weights[field] for field in ("hadad", "tasbeeh") if getattr(record, field))
         bucket = worship_totals.setdefault(record.student_id, {"earned": 0, "days": 0})
         bucket["earned"] += earned
         bucket["days"] += 1
