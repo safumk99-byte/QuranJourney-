@@ -35,7 +35,7 @@ function renderProgressMonth(){
   const points=items.reduce((sum,r)=>sum+activityPoints(r),0);
   return '<tr><td>'+date(day)+'</td><td>'+cell(lesson)+'</td><td>'+cell(pages)+'</td><td>'+cell(recent)+'</td><td>'+cell(general)+'</td><td>'+cell(remarks)+'</td><td>'+points.toLocaleString('en-IN',{maximumFractionDigits:1})+'</td></tr>';
  }).join('');
- showTable(['Date','New Lesson','Pages','Recent Revision','General Revision','Remarks','Points'],rows.map(row=>row.replace('<tr>','<tr class="daily-history-row">')));
+ showTable(['Date','New Lesson','Pages','Recent Revision','General Revision','Remarks','Points'],rows.replace(/<tr>/g,'<tr class="daily-history-row">'));
  setMessage(data.length?data.length+' progress entries found for '+monthLabel(key)+'.':'No progress records for '+monthLabel(key)+'.');
 }
 async function loadProgress(id){
