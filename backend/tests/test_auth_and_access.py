@@ -783,3 +783,13 @@ def test_teacher_can_send_manual_parent_notification_to_selected_student_and_all
     assert client.post("/teacher/notifications", headers=auth(parent_one), json={
         "title": "Not allowed", "message": "Parents cannot send notifications."
     }).status_code == 403
+
+
+def test_parent_account_accepts_short_custom_password(client):
+    teacher_token = login(client, "test_teacher", "Test-Teacher-Password-123!").json()["access_token"]
+    headers = auth(teacher_token)
+    student = client.post("/students", headers=headers, json={"student_code": "T-PARENT-SHORT-PW", "name": "Short Password Child"}).json()
+    created = client.post("/parents", headers=headers, json={"login_id": "parent_short_pw", "password": "1", "student_ids": [student["id"]]})
+    assert created.status_code == 201, created.text
+    signed_in = login(client, "parent_short_pw", "1")
+    assert signed_in.status_code == 200, signed_in.text
