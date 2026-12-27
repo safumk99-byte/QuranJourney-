@@ -2051,3 +2051,27 @@ body:has(> .qj-sidebar) .container>*+*{margin-top:20px}
 
 /* Parent progress uses the same daily-history table treatment as teacher view */
 .parent-history-container .daily-history{width:100%;min-width:900px;border-collapse:separate;border-spacing:0}.parent-history-container .daily-history th,.parent-history-container .daily-history td{padding:13px 12px;vertical-align:top;line-height:1.55}.parent-history-container .daily-history td{white-space:normal;overflow-wrap:anywhere}.parent-history-container .daily-entry-item{display:block;padding:3px 0}.parent-history-container .table-wrap{overflow-x:auto;max-width:100%;-webkit-overflow-scrolling:touch}@media(max-width:620px){.parent-history-container .daily-history{min-width:900px}}
+
+
+/* Parent account password reset cards */
+.parent-reset-list-wrap{margin-top:28px;padding-top:24px;border-top:1px solid var(--line,#e5e1d5)}
+.parent-reset-heading{align-items:center;gap:12px;flex-wrap:wrap}
+.parent-reset-heading h3{margin:0}
+.parent-accounts-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin-top:18px}
+.parent-account-row{display:grid;gap:18px;min-width:0;padding:20px;border:1px solid var(--line,#e5e1d5);border-radius:18px;background:var(--card,#fff);box-shadow:0 5px 18px rgba(25,45,35,.06)}
+.parent-account-info{display:grid;gap:14px;min-width:0}
+.parent-account-field{display:grid;gap:6px;min-width:0}
+.parent-account-label{font-size:.78rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted,#718078)}
+.parent-login-value{font-size:1.12rem;overflow-wrap:anywhere;color:var(--text,#20352d)}
+.parent-linked-students{display:flex;flex-wrap:wrap;gap:7px;margin:0;padding:0;list-style:none}
+.parent-linked-students li{padding:6px 10px;border-radius:999px;background:var(--soft,#f1f5ef);font-weight:650;font-size:.9rem;overflow-wrap:anywhere}
+.parent-no-students{font-size:.9rem;color:var(--muted,#718078)}
+.parent-reset-form{display:grid;gap:12px;padding-top:15px;border-top:1px solid var(--line,#e5e1d5)}
+.parent-reset-form label{display:grid;gap:7px;font-weight:700}
+.parent-reset-form input{width:100%;min-width:0;box-sizing:border-box}
+.parent-reset-form button{justify-self:start;max-width:100%}
+.parent-reset-feedback{display:none;margin:0;font-size:.9rem;line-height:1.5;color:var(--success,#176b4b);overflow-wrap:anywhere}
+.parent-reset-feedback.show{display:block}
+.parent-reset-empty{padding:20px;border:1px dashed var(--line,#d8d5c9);border-radius:16px}
+.parent-reset-empty p{margin:6px 0 0;color:var(--muted,#718078)}
+@media(max-width:600px){.parent-account-row{padding:16px;border-radius:15px}.parent-reset-form button{width:100%;min-height:48px}.parent-reset-heading #refreshParentAccounts{min-height:44px}}
