@@ -42,8 +42,8 @@ function renderCommonCounter(data=commonCounterData){
  const recited=selected.reduce((n,s)=>n+Number(s.recited_count||0),0);
  const remaining=selected.reduce((n,s)=>n+Number(s.remaining_count||0),0);
  const highest=Math.max(0,...selected.map(s=>Number(s.remaining_count)||0));
- $('commonHighest').textContent=highest.toLocaleString('en-IN');
- $('commonRemaining').textContent=remaining.toLocaleString('en-IN');
+ $('commonRemaining').textContent=highest.toLocaleString('en-IN');
+ $('commonTotalRemaining').textContent=remaining.toLocaleString('en-IN');
  $('commonRecited').textContent=recited.toLocaleString('en-IN');
  $('commonTarget').textContent=target.toLocaleString('en-IN');
  $('commonProgressBar').style.width=(target?Math.min(100,recited/target*100):0)+'%';
@@ -59,8 +59,8 @@ function renderCommonCounter(data=commonCounterData){
   pending.map(s=>'<div class="swalath-student-pending"><strong>'+esc(s.student_name)+'</strong><span>'+Number(s.remaining_count).toLocaleString('en-IN')+' remaining</span></div>').join('')
  ): '<p class="swalath-common-empty">Select students who are reciting.</p>';
  renderCompletionNotices();
- $('commonCountMinus').disabled=remaining===0||selected.length===0;
- $('commonCounterStatus').textContent=!selected.length?'Select the participants before counting.':remaining===0?'All selected students have completed their Swalath.':pendingCounterRequests?'Count saved in the background…':'One tap reduces each selected student’s remaining Swalath by one.';
+ $('commonCountMinus').disabled=highest===0||selected.length===0;
+ $('commonCounterStatus').textContent=!selected.length?'Select the participants before counting.':highest===0?'All selected students have completed their Swalath.':pendingCounterRequests?'Count saved in the background…':'One tap reduces each selected student’s remaining Swalath by one.';
 }
 async function loadCommonCounter(){
  try{commonCounterData=await A.api('/swalath/common-counter');renderCommonCounter()}
