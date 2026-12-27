@@ -18,8 +18,6 @@ function renderProgressMonth(){
  const data=progressRows.filter(r=>monthKey(r.date)===key).sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))||Number(a.id)-Number(b.id));
  const byDate=new Map();
  for(const row of data){const k=monthKey(row.date)+'-'+String(row.date||'').slice(0,10);if(!byDate.has(k))byDate.set(k,[]);byDate.get(k).push(row)}
- const attendanceByDate=new Map();
- for(const row of progressAttendance.filter(r=>monthKey(r.date)===key)){const k=String(row.date||'').slice(0,10);if(!attendanceByDate.has(k))attendanceByDate.set(k,[]);attendanceByDate.get(k).push(row)}
  const groups=[...byDate.entries()].sort((a,b)=>b[0].localeCompare(a[0]));
  const totalPoints=data.reduce((sum,row)=>sum+activityPoints(row),0);
  const pointsLabel=(Math.round(totalPoints*10)/10).toLocaleString('en-IN',{maximumFractionDigits:1});
@@ -27,7 +25,7 @@ function renderProgressMonth(){
  $('parentPageSummary').hidden=false;
  const cell=(values)=>values.filter(Boolean).join('<br>')||'—';
  const rows=groups.map(([key,items])=>{
-  const day=key.slice(11),att=attendanceByDate.get(day)||[];
+  const day=key.slice(11);
   const lesson=items.map(r=>range(r)||esc(r.new_lesson||r.surah_range||'—'));
   const pages=items.map(r=>esc(r.pages||'—'));
   const recent=items.map(r=>range(r,'recent_')||esc(r.recent_revision||'—'));
@@ -35,7 +33,7 @@ function renderProgressMonth(){
   const remarks=items.map(r=>esc(r.remarks||'—'));
   
   const points=items.reduce((sum,r)=>sum+activityPoints(r),0);
-  return '<tr><td>'+date(day)+'</td><td>'+cell(lesson)+'</td><td>'+cell(pages)+'</td><td>'+cell(recent)+'</td><td>'+cell(general)+'</td><td>'+attendance+'</td><td>'+cell(remarks)+'</td><td>'+points.toLocaleString('en-IN',{maximumFractionDigits:1})+'</td></tr>';
+  return '<tr><td>'+date(day)+'</td><td>'+cell(lesson)+'</td><td>'+cell(pages)+'</td><td>'+cell(recent)+'</td><td>'+cell(general)+'</td><td>'+cell(remarks)+'</td><td>'+points.toLocaleString('en-IN',{maximumFractionDigits:1})+'</td></tr>';
  }).join('');
  showTable(['Date','New Lesson','Pages','Recent Revision','General Revision','Remarks','Points'],rows.map(row=>row.replace('<tr>','<tr class="daily-history-row">')));
  setMessage(data.length?data.length+' progress entries found for '+monthLabel(key)+'.':'No progress records for '+monthLabel(key)+'.');
@@ -43,7 +41,7 @@ function renderProgressMonth(){
 async function loadProgress(id){
  progressStudentId=String(id);
  const rows=await A.api('/students/'+encodeURIComponent(id)+'/reading');
- progressRows=Array.isArray(rows)?rows:[];\n progressAttendance=await A.api('/students/'+encodeURIComponent(id)+'/attendance').catch(()=>[]);if(!Array.isArray(progressAttendance))progressAttendance=[];
+ progressRows=Array.isArray(rows)?rows:[];
  const months=[...new Set(progressRows.map(r=>monthKey(r.date)).filter(Boolean))].sort().reverse();
  const current=new Date(),currentKey=current.getFullYear()+'-'+String(current.getMonth()+1).padStart(2,'0');
  if(!months.includes(currentKey))months.unshift(currentKey);
