@@ -28,7 +28,7 @@ jobs:
           const fs = require('node:fs');
           const html = fs.readFileSync('student.html', 'utf8');
           const js = fs.readFileSync('student.js', 'utf8');
-          const requiredHtml = ['dailyAssessmentForm', 'dailyAssessmentDate', 'dailyAssessmentS', 'dailyAssessmentMS', 'dailyAssessmentMU', 'dailyAssessmentTotal', 'dailyAssessmentsTable'];
+          const requiredHtml = ['dailyAssessmentForm', 'markDate', 'markScoreS', 'markScoreMS', 'markScoreMU', 'markTotalPoints', 'dailyAssessmentRows'];
           const requiredJs = ['renderDailyAssessments', 'updateDailyAssessmentTotal', 'saveDailyAssessment', 'dailyAssessmentForm'];
           const missing = [...requiredHtml.filter(id => !html.includes(id)), ...requiredJs.filter(token => !js.includes(token))];
           if (missing.length) {
