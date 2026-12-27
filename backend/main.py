@@ -1975,7 +1975,9 @@ def send_web_push(db: Session, parent_ids: set[int], title: str, message: str) -
         except Exception:
             continue
     db.commit()
-\n\n@app.get("/parent/notifications")
+
+
+@app.get("/parent/notifications")
 def get_parent_notifications(user: User = Depends(current_user), db: Session = Depends(get_db)):
     if user.role != "parent":
         raise HTTPException(status_code=403, detail="Parent access required")
