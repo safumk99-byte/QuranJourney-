@@ -363,6 +363,17 @@ class ParentNotification(Base):
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+
+
+class PushSubscription(Base):
+    __tablename__ = "push_subscriptions"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    endpoint: Mapped[str] = mapped_column(Text, unique=True)
+    p256dh: Mapped[str] = mapped_column(String(255))
+    auth: Mapped[str] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
 class DisciplineEntry(Base):
     __tablename__ = "discipline_entries"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -560,6 +571,19 @@ class TeacherNotificationInput(BaseModel):
             raise ValueError("Title and message cannot be blank")
         return value
 
+
+
+
+class PushSubscriptionInput(BaseModel):
+    endpoint: str = Field(min_length=20, max_length=2048)
+    keys: dict[str, str]
+
+    @field_validator("endpoint")
+    @classmethod
+    def validate_push_endpoint(cls, value: str) -> str:
+        if not value.startswith("https://"):
+            raise ValueError("Push endpoint must use HTTPS")
+        return value
 
 class DisciplineInput(BaseModel):
     student_id: int = Field(gt=0)
@@ -1888,6 +1912,71 @@ def reset_parent_password(
     return {"success": True, "message": "Parent password reset successfully."}
 
 
+
+
+@app.get("/push/public-key")
+def get_push_public_key():
+    key = os.getenv("VAPID_PUBLIC_KEY", "").strip()
+    if not key:
+        raise HTTPException(status_code=503, detail="Push notifications are not configured yet")
+    return {"public_key": key}
+
+
+@app.post("/push/subscribe", status_code=201)
+def subscribe_push(data: PushSubscriptionInput, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    if user.role not in {"parent", "teacher"}:
+        raise HTTPException(status_code=403, detail="Push subscription is not available for this account")
+    p256dh, auth_key = data.keys.get("p256dh", ""), data.keys.get("auth", "")
+    if not p256dh or not auth_key or len(p256dh) > 255 or len(auth_key) > 255:
+        raise HTTPException(status_code=422, detail="Invalid push subscription keys")
+    row = db.scalar(select(PushSubscription).where(PushSubscription.endpoint == data.endpoint))
+    if row and row.user_id != user.id:
+        db.delete(row)
+        db.flush()
+        row = None
+    if row is None:
+        row = PushSubscription(user_id=user.id, endpoint=data.endpoint, p256dh=p256dh, auth=auth_key)
+        db.add(row)
+    else:
+        row.p256dh, row.auth = p256dh, auth_key
+    db.commit()
+    return {"subscribed": True}
+
+
+@app.delete("/push/subscribe")
+def unsubscribe_push(data: PushSubscriptionInput, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    row = db.scalar(select(PushSubscription).where(PushSubscription.endpoint == data.endpoint, PushSubscription.user_id == user.id))
+    if row:
+        db.delete(row)
+        db.commit()
+    return {"subscribed": False}
+
+
+def send_web_push(db: Session, parent_ids: set[int], title: str, message: str) -> None:
+    public_key = os.getenv("VAPID_PUBLIC_KEY", "").strip()
+    private_key = os.getenv("VAPID_PRIVATE_KEY", "").strip()
+    subject = os.getenv("VAPID_SUBJECT", "mailto:admin@quranjourney.app").strip()
+    if not public_key or not private_key or not parent_ids:
+        return
+    try:
+        from pywebpush import webpush, WebPushException
+    except ImportError:
+        return
+    rows = db.scalars(select(PushSubscription).where(PushSubscription.user_id.in_(parent_ids))).all()
+    for row in rows:
+        try:
+            webpush(subscription_info={"endpoint": row.endpoint, "keys": {"p256dh": row.p256dh, "auth": row.auth}},
+                    data=json.dumps({"title": title, "body": message, "url": "./notification-center.html"}),
+                    vapid_private_key=private_key, vapid_claims={"sub": subject},
+                    ttl=86400)
+        except WebPushException as exc:
+            if getattr(getattr(exc, "response", None), "status_code", None) in (404, 410):
+                db.delete(row)
+        except Exception:
+            continue
+    db.commit()
+
+
 @app.get("/parent/notifications")
 def get_parent_notifications(user: User = Depends(current_user), db: Session = Depends(get_db)):
     if user.role != "parent":
@@ -1955,6 +2044,8 @@ def create_teacher_notification(data: TeacherNotificationInput, user: User = Dep
     if recipients == 0:
         raise HTTPException(status_code=400, detail="No parents are linked to the selected student(s)")
     db.commit()
+    parent_ids = set(db.scalars(select(ParentStudent.parent_user_id).join(Student, Student.id == ParentStudent.student_id).where(Student.id.in_([s.id for s in students]))).all())
+    send_web_push(db, parent_ids, data.title.strip(), data.message.strip())
     return {"sent": True, "recipients": recipients, "students_notified": students_notified}
 
 
