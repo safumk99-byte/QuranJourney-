@@ -18,8 +18,6 @@ function renderProgressMonth(){
  const data=progressRows.filter(r=>monthKey(r.date)===key).sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))||Number(a.id)-Number(b.id));
  const byDate=new Map();
  for(const row of data){const k=monthKey(row.date)+'-'+String(row.date||'').slice(0,10);if(!byDate.has(k))byDate.set(k,[]);byDate.get(k).push(row)}
- const attendanceByDate=new Map();
- for(const row of progressAttendance.filter(r=>monthKey(r.date)===key)){const k=String(row.date||'').slice(0,10);if(!attendanceByDate.has(k))attendanceByDate.set(k,[]);attendanceByDate.get(k).push(row)}
  const groups=[...byDate.entries()].sort((a,b)=>b[0].localeCompare(a[0]));
  const totalPoints=data.reduce((sum,row)=>sum+activityPoints(row),0);
  const pointsLabel=(Math.round(totalPoints*10)/10).toLocaleString('en-IN',{maximumFractionDigits:1});
