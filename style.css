@@ -2048,3 +2048,6 @@ body:has(> .qj-sidebar) .container>*+*{margin-top:20px}
 
 /* Parent progress table follows the teacher daily grouped report */
 .parent-history-container .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}.parent-history-container table{min-width:1050px}.parent-history-container td{vertical-align:top;white-space:normal;line-height:1.55}.parent-history-container td br{content:"";display:block;margin:3px 0}
+
+/* Parent progress uses the same daily-history table treatment as teacher view */
+.parent-history-container .daily-history{width:100%;min-width:900px;border-collapse:separate;border-spacing:0}.parent-history-container .daily-history th,.parent-history-container .daily-history td{padding:13px 12px;vertical-align:top;line-height:1.55}.parent-history-container .daily-history td{white-space:normal;overflow-wrap:anywhere}.parent-history-container .daily-entry-item{display:block;padding:3px 0}.parent-history-container .table-wrap{overflow-x:auto;max-width:100%;-webkit-overflow-scrolling:touch}@media(max-width:620px){.parent-history-container .daily-history{min-width:900px}}
