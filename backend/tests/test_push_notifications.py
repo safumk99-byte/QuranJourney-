@@ -52,7 +52,7 @@ def test_teacher_cannot_subscribe_or_unsubscribe_push(client):
     payload = {"endpoint": "https://push.example.test/subscription/teacher-1",
                "keys": {"p256dh": "test-p256dh-key", "auth": "test-auth-key"}}
     assert client.post("/push/subscribe", headers=headers, json=payload).status_code == 403
-    assert client.request("DELETE", "/push/subscribe", headers=headers, json=payload).status_code == 200
+    assert client.request("DELETE", "/push/subscribe", headers=headers, json=payload).status_code == 403
 
 
 def test_push_subscription_rejects_non_https_endpoint(client):
