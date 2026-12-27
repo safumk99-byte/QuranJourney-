@@ -1,0 +1,19 @@
+{
+  "name": "Quran Journey Parent",
+  "short_name": "QJ Parent",
+  "description": "Parent access to Quran Journey updates and progress.",
+  "start_url": "./parent.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f6f8f5",
+  "theme_color": "#0b5b46",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
