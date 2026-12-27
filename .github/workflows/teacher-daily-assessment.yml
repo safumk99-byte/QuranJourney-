@@ -1,0 +1,39 @@
+name: Teacher Daily Assessment UI checks
+on:
+  pull_request:
+    paths:
+      - student.js
+      - student.html
+      - .github/workflows/teacher-daily-assessment.yml
+  push:
+    paths:
+      - student.js
+      - student.html
+      - .github/workflows/teacher-daily-assessment.yml
+jobs:
+  teacher-daily-assessment:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check Teacher Student Details JavaScript syntax
+        run: node --check student.js
+      - name: Verify Daily Assessment form and table hooks
+        run: |
+          node - <<'NODE'
+          const fs = require('node:fs');
+          const html = fs.readFileSync('student.html', 'utf8');
+          const js = fs.readFileSync('student.js', 'utf8');
+          const requiredHtml = ['dailyAssessmentForm', 'markDate', 'markScoreS', 'markScoreMS', 'markScoreMU', 'markTotalPoints', 'dailyAssessmentRows'];
+          const requiredJs = ['renderDailyAssessments', 'updateDailyAssessmentTotal', 'saveDailyAssessment', 'dailyAssessmentForm'];
+          const missing = [...requiredHtml.filter(id => !html.includes(id)), ...requiredJs.filter(token => !js.includes(token))];
+          if (missing.length) {
+            console.error('Missing Daily Assessment integration hooks:', missing.join(', '));
+            process.exit(1);
+          }
+          console.log('PASS: Teacher Daily Assessment form, score fields, total, table, and save/render handlers are present.');
+          NODE

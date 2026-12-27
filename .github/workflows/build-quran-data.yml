@@ -19,7 +19,6 @@ on:
       - style.css
       - scripts/test-exam-quran-links.cjs
       - scripts/test-quran-reader.cjs
-      - .github/workflows/build-quran-data.yml
   push:
     paths:
       - quran.html
@@ -32,6 +31,7 @@ on:
       - scripts/test-mushaf-source.py
       - scripts/build-quran-data.cjs
       - quran.js
+      - student.js
       - exam.js
       - sw.js
       - scripts/test-exam-quran-links.cjs
