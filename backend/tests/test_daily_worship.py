@@ -32,7 +32,8 @@ def test_daily_worship_register_bulk_save_and_monthly_conversion(client):
     assert loaded.status_code == 200
     assert len(loaded.json()["students"]) == 2
     assert all(row["recorded"] for row in loaded.json()["students"])
-    assert loaded.json()["students"][0]["subh_status"] == "present"\n    assert loaded.json()["students"][1]["asr_status"] == "masbooq"
+    assert loaded.json()["students"][0]["subh_status"] == "present"
+    assert loaded.json()["students"][1]["asr_status"] == "masbooq"
 
     # Re-saving the same date updates the existing records rather than duplicating them.
     payload["records"][0]["subh_status"] = "absent"
