@@ -785,7 +785,30 @@ def test_teacher_can_send_manual_parent_notification_to_selected_student_and_all
     }).status_code == 403
 
 
-def test_parent_account_accepts_short_custom_password(client):
+def test_teacher_parent_list_exposes_student_choices_for_simple_password_reset(client):
+    teacher_token = login(client, "test_teacher", "Test-Teacher-Password-123!").json()["access_token"]
+    headers = auth(teacher_token)
+    student = client.post("/students", headers=headers, json={"student_code": "T-PARENT-RESET-SELECT", "name": "Reset Select Child"}).json()
+    created = client.post("/parents", headers=headers, json={"login_id": "parent_reset_select", "password": "Parent-Old-123!", "student_ids": [student["id"]]})
+    assert created.status_code == 201, created.text
+    listed = client.get("/parents", headers=headers)
+    assert listed.status_code == 200, listed.text
+    account = next(row for row in listed.json() if row["login_id"] == "parent_reset_select")
+    assert account["linked_student_details"] == [{"id": student["id"], "name": "Reset Select Child"}]
+    reset = client.post(f"/parents/{account['id']}/reset-password", headers=headers, json={"new_password": "Parent-New-123!"})
+    assert reset.status_code == 200, reset.text
+    assert login(client, "parent_reset_select", "Parent-Old-123!").status_code == 401
+    assert login(client, "parent_reset_select", "Parent-New-123!").status_code == 200
+
+
+    teacher_token = login(client, "test_teacher", "Test-Teacher-Password-123!").json()["access_token"]
+    headers = auth(teacher_token)
+    student = client.post("/students", headers=headers, json={"student_code": "T-PARENT-SHORT-PW", "name": "Short Password Child"}).json()
+    created = client.post("/parents", headers=headers, json={"login_id": "parent_short_pw", "password": "1", "student_ids": [student["id"]]})
+    assert created.status_code == 201, created.text
+    signed_in = login(client, "parent_short_pw", "1")
+    assert signed_in.status_code == 200, signed_in.text
+
     teacher_token = login(client, "test_teacher", "Test-Teacher-Password-123!").json()["access_token"]
     headers = auth(teacher_token)
     student = client.post("/students", headers=headers, json={"student_code": "T-PARENT-SHORT-PW", "name": "Short Password Child"}).json()
