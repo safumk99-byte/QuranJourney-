@@ -1967,8 +1967,21 @@ def send_web_push(db: Session, parent_ids: set[int], title: str, message: str) -
     rows = db.scalars(select(PushSubscription).where(PushSubscription.user_id.in_(parent_ids))).all()
     for row in rows:
         try:
+            unread_count = db.scalar(
+                select(func.count(ParentNotification.id))
+                .join(Student, Student.id == ParentNotification.student_id)
+                .join(ParentStudent, and_(
+                    ParentStudent.student_id == ParentNotification.student_id,
+                    ParentStudent.parent_user_id == ParentNotification.parent_user_id,
+                ))
+                .where(
+                    ParentNotification.parent_user_id == row.user_id,
+                    ParentNotification.read_at.is_(None),
+                    Student.is_active.is_(True),
+                )
+            ) or 0
             webpush(subscription_info={"endpoint": row.endpoint, "keys": {"p256dh": row.p256dh, "auth": row.auth}},
-                    data=json.dumps({"title": title, "body": message, "url": "./notification-center.html"}),
+                    data=json.dumps({"title": title, "body": message, "url": "./notification-center.html", "badgeCount": unread_count}),
                     vapid_private_key=private_key, vapid_claims={"sub": subject},
                     ttl=86400)
         except WebPushException as exc:
@@ -1999,6 +2012,26 @@ def get_parent_notifications(user: User = Depends(current_user), db: Session = D
              "title": r.title, "message": r.message, "type": r.notification_type,
              "created_at": r.created_at.isoformat(), "read": r.read_at is not None}
             for r, student_name in rows]
+
+
+@app.get("/parent/notifications/unread-count")
+def get_parent_notification_unread_count(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    if user.role != "parent":
+        raise HTTPException(status_code=403, detail="Parent access required")
+    count = db.scalar(
+        select(func.count(ParentNotification.id))
+        .join(Student, Student.id == ParentNotification.student_id)
+        .join(ParentStudent, and_(
+            ParentStudent.student_id == ParentNotification.student_id,
+            ParentStudent.parent_user_id == ParentNotification.parent_user_id,
+        ))
+        .where(
+            ParentNotification.parent_user_id == user.id,
+            ParentNotification.read_at.is_(None),
+            Student.is_active.is_(True),
+        )
+    ) or 0
+    return {"unread_count": count}
 
 
 @app.post("/parent/notifications/{notification_id}/read")
