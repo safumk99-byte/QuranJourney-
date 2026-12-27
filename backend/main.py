@@ -1945,6 +1945,8 @@ def subscribe_push(data: PushSubscriptionInput, user: User = Depends(current_use
 
 @app.delete("/push/subscribe")
 def unsubscribe_push(data: PushSubscriptionInput, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    if user.role != "parent":
+        raise HTTPException(status_code=403, detail="Push subscriptions are available only for Parent accounts")
     row = db.scalar(select(PushSubscription).where(PushSubscription.endpoint == data.endpoint, PushSubscription.user_id == user.id))
     if row:
         db.delete(row)
