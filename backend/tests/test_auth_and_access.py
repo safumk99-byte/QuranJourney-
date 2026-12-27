@@ -809,3 +809,55 @@ def test_parent_account_accepts_short_custom_password(client):
     assert created.status_code == 201, created.text
     signed_in = login(client, "parent_short_pw", "1")
     assert signed_in.status_code == 200, signed_in.text
+
+def test_parent_history_pages_can_read_all_linked_records_without_cross_parent_leaks(client):
+    teacher_token = login(client, "test_teacher", "Test-Teacher-Password-123!").json()["access_token"]
+    teacher_headers = auth(teacher_token)
+
+    linked = client.post("/students", headers=teacher_headers, json={
+        "student_code": "QJ-PARENT-HISTORY-LINKED", "name": "Parent History Linked Child",
+        "class_name": "Hifz A"
+    })
+    unlinked = client.post("/students", headers=teacher_headers, json={
+        "student_code": "QJ-PARENT-HISTORY-OTHER", "name": "Other Parent Child",
+        "class_name": "Hifz B"
+    })
+    assert linked.status_code == 201, linked.text
+    assert unlinked.status_code == 201, unlinked.text
+    linked_id, unlinked_id = linked.json()["id"], unlinked.json()["id"]
+
+    created = client.post("/parents", headers=teacher_headers, json={
+        "login_id": "parent_history_pages",
+        "password": "Parent-History-Pages-123!",
+        "student_ids": [linked_id],
+    })
+    assert created.status_code == 201, created.text
+    token = login(client, "parent_history_pages", "Parent-History-Pages-123!").json()["access_token"]
+    parent_headers = auth(token)
+
+    children = client.get("/students", headers=parent_headers)
+    assert children.status_code == 200, children.text
+    assert [row["id"] for row in children.json()] == [linked_id]
+
+    targets = client.get("/targets/summary", headers=parent_headers)
+    assert targets.status_code == 200, targets.text
+    assert [row["student_id"] for row in targets.json()] == [linked_id]
+
+    readable_endpoints = (
+        f"/students/{linked_id}/exam/sessions",
+        f"/students/{linked_id}/character-points/history",
+        f"/students/{linked_id}/marks",
+    )
+    for endpoint in readable_endpoints:
+        response = client.get(endpoint, headers=parent_headers)
+        assert response.status_code == 200, f"{endpoint}: {response.text}"
+        assert isinstance(response.json(), list)
+
+    hidden_endpoints = (
+        f"/students/{unlinked_id}/exam/sessions",
+        f"/students/{unlinked_id}/character-points/history",
+        f"/students/{unlinked_id}/marks",
+    )
+    for endpoint in hidden_endpoints:
+        response = client.get(endpoint, headers=parent_headers)
+        assert response.status_code == 404, f"{endpoint}: {response.text}"
