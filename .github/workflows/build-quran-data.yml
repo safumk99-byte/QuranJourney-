@@ -5,6 +5,7 @@ on:
     paths:
       - quran.html
       - quran.js
+      - student.js
       - mushaf-renderer.js
       - data/mushaf-madani-1405-page-map.json
       - backend/main.py
@@ -32,6 +33,8 @@ on:
       - scripts/test-mushaf-source.py
       - scripts/build-quran-data.cjs
       - quran.js
+      - student.js
+      - student.html
       - exam.js
       - sw.js
       - scripts/test-exam-quran-links.cjs
@@ -55,6 +58,8 @@ jobs:
         run: python -m py_compile backend/main.py
       - name: Test exact Madani 1405 page map and reader integration
         run: node scripts/test-mushaf-page-map.cjs
+      - name: Check Teacher Student Details JavaScript syntax
+        run: node --check student.js
       - name: Check Exam Zone JavaScript syntax
         run: node --check exam.js
       - name: Check service worker JavaScript syntax
