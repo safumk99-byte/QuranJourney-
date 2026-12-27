@@ -7,7 +7,7 @@ const getUser=()=>{try{return JSON.parse(localStorage.getItem(USER_KEY)||'null')
 const getToken=()=>localStorage.getItem(TOKEN_KEY)||'';
 const getRefreshToken=()=>localStorage.getItem(REFRESH_KEY)||'';
 const clear=()=>{localStorage.removeItem(TOKEN_KEY);localStorage.removeItem(USER_KEY);localStorage.removeItem(REFRESH_KEY)};
-let refreshPromise=null;
+let refreshPromise=null,logoutInProgress=false;
 const rawRequest=async(path,options={},tokenOverride)=>{
  const headers={'Content-Type':'application/json',...(options.headers||{})};
  const token=tokenOverride===undefined?getToken():tokenOverride;
@@ -63,7 +63,7 @@ const api=async(path,options={})=>{
 window.QuranJourneyAuth={api,apiBase,getUser,getToken,clear,login:async(login_id,password)=>{
  const data=await api('/auth/login',{method:'POST',auth:false,body:JSON.stringify({login_id,password})});
  localStorage.setItem(TOKEN_KEY,data.access_token);if(data.refresh_token)localStorage.setItem(REFRESH_KEY,data.refresh_token);localStorage.setItem(USER_KEY,JSON.stringify(data.user));return data.user;
-},changePassword:async(current_password,new_password)=>api('/auth/change-password',{method:'POST',body:JSON.stringify({current_password,new_password})}),changeTeacherCredentials:async(current_password,new_login_id,new_password)=>api('/auth/change-teacher-credentials',{method:'POST',body:JSON.stringify({current_password,new_login_id,new_password})}),logout:()=>{const loginUrl=new URL('./login.html',location.href).href;try{localStorage.removeItem(TOKEN_KEY);localStorage.removeItem(USER_KEY);localStorage.removeItem(REFRESH_KEY);sessionStorage.clear()}catch(_){}try{if('caches'in window)caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('quran-journey-')).map(k=>caches.delete(k))))}catch(_){}location.assign(loginUrl);setTimeout(()=>{if(!/login\\.html(?:$|[?#])/.test(location.href))location.href=loginUrl},500)},requireRole:(roles)=>{
+},changePassword:async(current_password,new_password)=>api('/auth/change-password',{method:'POST',body:JSON.stringify({current_password,new_password})}),changeTeacherCredentials:async(current_password,new_login_id,new_password)=>api('/auth/change-teacher-credentials',{method:'POST',body:JSON.stringify({current_password,new_login_id,new_password})}),logout:()=>{if(logoutInProgress)return;logoutInProgress=true;const loginUrl=new URL('./login.html',location.href).href;try{clear();sessionStorage.clear()}catch(_){}try{if('caches'in window)caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('quran-journey-')).map(k=>caches.delete(k))))}catch(_){}location.replace(loginUrl);setTimeout(()=>{if(!location.pathname.endsWith('/login.html'))location.href=loginUrl},300)},requireRole:(roles)=>{
  const user=getUser();
  if(!getToken()||!user){location.replace('./login.html');return false}
  if(!roles.includes(user.role)){location.replace(user.role==='parent'?'./parent.html':'./index.html');return false}
