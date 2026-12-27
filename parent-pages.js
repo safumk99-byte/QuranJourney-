@@ -1,7 +1,7 @@
 (()=>{'use strict';
 const A=window.QuranJourneyAuth;if(!A||!A.requireRole(['parent']))return;
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const page=document.body.dataset.parentPage;let children=[],progressRows=[],progressStudentId=null;
+const page=document.body.dataset.parentPage;let children=[],progressRows=[],progressAttendance=[],progressStudentId=null;
 const names=["Al-Fatihah","Al-Baqarah","Aal-Imran","An-Nisa","Al-Ma'idah","Al-An'am","Al-A'raf","Al-Anfal","At-Tawbah","Yunus","Hud","Yusuf","Ar-Ra'd","Ibrahim","Al-Hijr","An-Nahl","Al-Isra","Al-Kahf","Maryam","Ta-Ha","Al-Anbiya","Al-Hajj","Al-Mu'minun","An-Nur","Al-Furqan","Ash-Shu'ara","An-Naml","Al-Qasas","Al-Ankabut","Ar-Rum","Luqman","As-Sajdah","Al-Ahzab","Saba","Fatir","Ya-Sin","As-Saffat","Sad","Az-Zumar","Ghafir","Fussilat","Ash-Shura","Az-Zukhruf","Ad-Dukhan","Al-Jathiyah","Al-Ahqaf","Muhammad","Al-Fath","Al-Hujurat","Qaf","Adh-Dhariyat","At-Tur","An-Najm","Al-Qamar","Ar-Rahman","Al-Waqi'ah","Al-Hadid","Al-Mujadilah","Al-Hashr","Al-Mumtahanah","As-Saff","Al-Jumu'ah","Al-Munafiqun","At-Taghabun","At-Talaq","At-Tahrim","Al-Mulk","Al-Qalam","Al-Haqqah","Al-Ma'arij","Nuh","Al-Jinn","Al-Muzzammil","Al-Muddaththir","Al-Qiyamah","Al-Insan","Al-Mursalat","An-Naba","An-Nazi'at","Abasa","At-Takwir","Al-Infitar","Al-Mutaffifin","Al-Inshiqaq","Al-Buruj","At-Tariq","Al-A'la","Al-Ghashiyah","Al-Fajr","Al-Balad","Ash-Shams","Al-Layl","Ad-Duha","Ash-Sharh","At-Tin","Al-Alaq","Al-Qadr","Al-Bayyinah","Az-Zalzalah","Al-Adiyat","Al-Qari'ah","At-Takathur","Al-Asr","Al-Humazah","Al-Fil","Quraysh","Al-Ma'un","Al-Kawthar","Al-Kafirun","An-Nasr","Al-Masad","Al-Ikhlas","Al-Falaq","An-Nas"];
 const date=v=>{if(!v)return '—';const d=new Date(String(v).slice(0,10)+'T12:00:00');return Number.isNaN(d.getTime())?esc(v):d.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'})};
 const range=(r,p='')=>{const a=r[p+'start_surah'],b=r[p+'start_ayah'],c=r[p+'end_surah'],d=r[p+'end_ayah'];if(!a||!b||!c||!d)return '';return (names[Number(a)-1]||('Surah '+a))+' '+b+' → '+(names[Number(c)-1]||('Surah '+c))+' '+d};
@@ -15,15 +15,35 @@ function monthKey(value){const raw=String(value||'').slice(0,10);return /^\d{4}-
 function monthLabel(key){const [year,month]=key.split('-').map(Number);return new Date(year,month-1,1).toLocaleDateString('en-IN',{month:'long',year:'numeric'})}
 function renderProgressMonth(){
  const key=$('parentProgressMonth').value;
- const data=progressRows.filter(r=>monthKey(r.date)===key);
- data.sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||Number(b.id)-Number(a.id));
- showTable(['Date','New Lesson','Pages','Recent Revision','General Revision','Remarks','Points'],data.map(r=>'<tr><td>'+date(r.date)+'</td><td>'+esc(range(r)||r.new_lesson||r.surah_range||'—')+'</td><td>'+esc(r.pages||'—')+'</td><td>'+esc(range(r,'recent_')||r.recent_revision||'—')+'</td><td>'+esc(range(r,'general_')||r.general_revision||'—')+'</td><td>'+esc(r.remarks||'—')+'</td><td>'+activityPoints(r)+'</td></tr>').join(''));
+ const data=progressRows.filter(r=>monthKey(r.date)===key).sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))||Number(a.id)-Number(b.id));
+ const byDate=new Map();
+ for(const row of data){const k=monthKey(row.date)+'-'+String(row.date||'').slice(0,10);if(!byDate.has(k))byDate.set(k,[]);byDate.get(k).push(row)}
+ const attendanceByDate=new Map();
+ for(const row of progressAttendance.filter(r=>monthKey(r.date)===key)){const k=String(row.date||'').slice(0,10);if(!attendanceByDate.has(k))attendanceByDate.set(k,[]);attendanceByDate.get(k).push(row)}
+ const groups=[...byDate.entries()].sort((a,b)=>b[0].localeCompare(a[0]));
+ const totalPoints=data.reduce((sum,row)=>sum+activityPoints(row),0);
+ const pointsLabel=(Math.round(totalPoints*10)/10).toLocaleString('en-IN',{maximumFractionDigits:1});
+ summaryCards([['Recorded Points',pointsLabel],['Progress Days',String(byDate.size)],['Reading Entries',String(data.length)]]);
+ $('parentPageSummary').hidden=false;
+ const cell=(values)=>values.filter(Boolean).join('<br>')||'—';
+ const rows=groups.map(([key,items])=>{
+  const day=key.slice(11),att=attendanceByDate.get(day)||[];
+  const lesson=items.map(r=>range(r)||esc(r.new_lesson||r.surah_range||'—'));
+  const pages=items.map(r=>esc(r.pages||'—'));
+  const recent=items.map(r=>range(r,'recent_')||esc(r.recent_revision||'—'));
+  const general=items.map(r=>range(r,'general_')||esc(r.general_revision||'—'));
+  const remarks=items.map(r=>esc(r.remarks||'—'));
+  const attendance=att.length?att.map(r=>esc((r.period?'P'+r.period+': ':'')+String(r.status||'').replace(/^./,c=>c.toUpperCase()))).join('<br>'):'—';
+  const points=items.reduce((sum,r)=>sum+activityPoints(r),0);
+  return '<tr><td>'+date(day)+'</td><td>'+cell(lesson)+'</td><td>'+cell(pages)+'</td><td>'+cell(recent)+'</td><td>'+cell(general)+'</td><td>'+attendance+'</td><td>'+cell(remarks)+'</td><td>'+points.toLocaleString('en-IN',{maximumFractionDigits:1})+'</td></tr>';
+ }).join('');
+ showTable(['Date','New Lesson','Pages','Recent Revision','General Revision','Attendance','Remarks','Points'],rows);
  setMessage(data.length?data.length+' progress entries found for '+monthLabel(key)+'.':'No progress records for '+monthLabel(key)+'.');
 }
 async function loadProgress(id){
  progressStudentId=String(id);
  const rows=await A.api('/students/'+encodeURIComponent(id)+'/reading');
- progressRows=Array.isArray(rows)?rows:[];
+ progressRows=Array.isArray(rows)?rows:[];\n progressAttendance=await A.api('/students/'+encodeURIComponent(id)+'/attendance').catch(()=>[]);if(!Array.isArray(progressAttendance))progressAttendance=[];
  const months=[...new Set(progressRows.map(r=>monthKey(r.date)).filter(Boolean))].sort().reverse();
  const current=new Date(),currentKey=current.getFullYear()+'-'+String(current.getMonth()+1).padStart(2,'0');
  if(!months.includes(currentKey))months.unshift(currentKey);
