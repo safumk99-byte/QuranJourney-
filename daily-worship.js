@@ -1,7 +1,7 @@
 (()=>{'use strict';
 const $=id=>document.getElementById(id),A=window.QuranJourneyAuth;
 const prayers=[['subh_status','Subh',5],['zuhr_status','Zuhr',4],['asr_status','Asr',4],['maghrib_status','Maghrib',4],['isha_status','Isha',4]];
-const extras=[['hadad','Hadad',2],['tasbeeh','Tasbeeh',2]];
+const extras=[['tasbeeh','Tasbeeh',2],['hadad','Hadad',2]];
 const states=['present','masbooq','absent','leave'];
 const labels={present:'P',masbooq:'M',absent:'A',leave:'L'};
 let students=[],marks=new Map(),busy=false;
