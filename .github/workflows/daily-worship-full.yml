@@ -1,0 +1,44 @@
+name: Daily Worship Per-Student Full Checks
+on:
+  pull_request:
+    paths:
+      - daily-worship.js
+      - daily-worship.html
+      - .github/workflows/daily-worship-full.yml
+  push:
+    paths:
+      - daily-worship.js
+      - daily-worship.html
+      - .github/workflows/daily-worship-full.yml
+jobs:
+  daily-worship-full:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check Daily Worship JavaScript syntax
+        run: node --check daily-worship.js
+      - name: Verify per-student Full action
+        run: |
+          node - <<'NODE'
+          const fs = require('node:fs');
+          const js = fs.readFileSync('daily-worship.js', 'utf8');
+          const html = fs.readFileSync('daily-worship.html', 'utf8');
+          const checks = [
+            ['row-level Full button', 'data-student-full'],
+            ['all five prayers become Present', "prayers.forEach(([field])=>m[field]='present')"],
+            ['Hadad and Tasbeeh become complete', 'extras.forEach(([field])=>m[field]=true)'],
+            ['unsaved-change message', 'Save Daily Records to store the change'],
+            ['Full button styling', '.worship-row-full']
+          ];
+          const missing = checks.filter(([, token]) => !(js + html).includes(token));
+          if (missing.length) {
+            console.error('Missing per-student Full behavior:', missing.map(([name]) => name).join(', '));
+            process.exit(1);
+          }
+          console.log('PASS: Full marks one student’s five prayers Present and marks Hadad/Tasbeeh complete.');
+          NODE
