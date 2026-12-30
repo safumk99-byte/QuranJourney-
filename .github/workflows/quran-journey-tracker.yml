@@ -1,0 +1,65 @@
+name: Quran Journey Tracker UI Checks
+on:
+  pull_request:
+    paths:
+      - journey-tracker.js
+      - app.js
+      - parent.js
+      - index.html
+      - parent.html
+      - style.css
+      - sw.js
+      - .github/workflows/quran-journey-tracker.yml
+  push:
+    paths:
+      - journey-tracker.js
+      - app.js
+      - parent.js
+      - index.html
+      - parent.html
+      - style.css
+      - sw.js
+      - .github/workflows/quran-journey-tracker.yml
+jobs:
+  tracker-ui:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check tracker and dashboard JavaScript syntax
+        run: |
+          node --check journey-tracker.js
+          node --check app.js
+          node --check parent.js
+      - name: Verify 30-station route and Parent/Teacher integration
+        run: |
+          node - <<'NODE'
+          const fs = require('node:fs');
+          const tracker = fs.readFileSync('journey-tracker.js', 'utf8');
+          const teacher = fs.readFileSync('index.html', 'utf8');
+          const parent = fs.readFileSync('parent.html', 'utf8');
+          const app = fs.readFileSync('app.js', 'utf8');
+          const parentJs = fs.readFileSync('parent.js', 'utf8');
+          const sw = fs.readFileSync('sw.js', 'utf8');
+          const checks = [
+            ['Juz 30 down to 26, then 1 through 25', '30,29,28,27,26,...Array.from({length:25},(_,i)=>i+1)'],
+            ['student photo rendering', 's.photo_data'],
+            ['current Juz station rendering', 'current_juz'],
+            ['Teacher board container', 'teacherJourneyBoard'],
+            ['Parent board container', 'parentJourneyBoard'],
+            ['Teacher integration', 'QuranJourneyTracker.render(journeyRoot,rows'],
+            ['Parent integration', 'QuranJourneyTracker.render(journeyRoot,children'],
+            ['service worker cache includes tracker', './journey-tracker.js']
+          ];
+          const source = tracker + teacher + parent + app + parentJs + sw;
+          const missing = checks.filter(([, token]) => !source.includes(token));
+          if (missing.length) {
+            console.error('Missing tracker requirements:', missing.map(([name]) => name).join(', '));
+            process.exit(1);
+          }
+          console.log('PASS: 30-station Juz route, student photos, and Parent/Teacher boards are integrated.');
+          NODE
