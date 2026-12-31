@@ -101,7 +101,7 @@ async function downloadMonthlyRanking(){
   const doc=new jsPDF({orientation:'landscape',unit:'mm',format:'a4',compress:true});
   const pageWidth=doc.internal.pageSize.getWidth();
   const number=v=>Number(v||0).toLocaleString('en-IN',{maximumFractionDigits:2});
-  const body=rows.map(r=>[String(r.rank??''),String(r.name??''),number(r.cleanliness_points),number(r.discipline_points),number(r.attendance_points),number(r.worship_points),number(r.hifz),number(r.pareeksha),number(r.total_points)]);
+  const body=rows.map(r=>[String(r.rank??''),String(r.name??''),number(r.cleanliness_points),number(r.discipline_points),number(r.attendance_points),number(r.worship_points),number(r.hifz),(Number(r.pareeksha||0)===0?'A':number(r.pareeksha)),number(r.total_points)]);
   let tableStart=30;
   let headerAdded=false;
   try{
