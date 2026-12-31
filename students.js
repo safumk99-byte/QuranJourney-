@@ -100,10 +100,6 @@ async function downloadMonthlyRanking(){
   const {jsPDF}=window.jspdf;
   const doc=new jsPDF({orientation:'landscape',unit:'mm',format:'a4',compress:true});
   const pageWidth=doc.internal.pageSize.getWidth();
-  doc.setFont('helvetica','bold');doc.setFontSize(19);doc.setTextColor(7,91,69);
-  doc.text('Monthly Ranking Report',14,17);
-  doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor(65,91,78);
-  doc.text('Report Month: '+monthLabel+'   |   Students: '+rows.length,14,24);
   const number=v=>Number(v||0).toLocaleString('en-IN',{maximumFractionDigits:2});
   const body=rows.map(r=>[String(r.rank??''),String(r.name??''),number(r.cleanliness_points),number(r.discipline_points),number(r.attendance_points),number(r.worship_points),number(r.hifz),number(r.pareeksha),number(r.total_points)]);
   let tableStart=30;
