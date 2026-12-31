@@ -106,7 +106,25 @@ async function downloadMonthlyRanking(){
   doc.text('Report Month: '+monthLabel+'   |   Students: '+rows.length,14,24);
   const number=v=>Number(v||0).toLocaleString('en-IN',{maximumFractionDigits:2});
   const body=rows.map(r=>[String(r.rank??''),String(r.name??''),number(r.cleanliness_points),number(r.discipline_points),number(r.attendance_points),number(r.worship_points),number(r.hifz),number(r.pareeksha),number(r.total_points)]);
-  doc.autoTable({startY:30,head:[['Rank','Student Name','Cleanliness','Discipline','Attendance','Worship','Hifz','Exam','Total']],body:body.length?body:[['','','','','','','','','No students found']],theme:'grid',margin:{left:10,right:10,bottom:14},styles:{font:'helvetica',fontSize:8,cellPadding:2.2,textColor:[25,59,47],lineColor:[213,228,218],lineWidth:.2,overflow:'linebreak'},headStyles:{fillColor:[229,244,235],textColor:[23,75,56],fontStyle:'bold'},columnStyles:{0:{cellWidth:13,halign:'center'},1:{cellWidth:48,halign:'left'},2:{halign:'center'},3:{halign:'center'},4:{halign:'center'},5:{halign:'center'},6:{halign:'center'},7:{halign:'center'},8:{fontStyle:'bold',halign:'center'}},didDrawPage:()=>{doc.setFontSize(8);doc.setTextColor(113,134,123);doc.text('Quran Journey · '+monthLabel,pageWidth-10,doc.internal.pageSize.getHeight()-5,{align:'right'})}});
+  let tableStart=30;
+  try{
+   const response=await fetch('./assets/hifz%20header.png',{cache:'force-cache'});
+   if(response.ok){
+    const headerBlob=await response.blob();
+    const headerData=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(headerBlob)});
+    const headerImage=new Image();headerImage.src=headerData;
+    await new Promise((resolve,reject)=>{headerImage.onload=resolve;headerImage.onerror=reject});
+    const scale=Math.min((pageWidth-28)/headerImage.naturalWidth,25/headerImage.naturalHeight);
+    const headerW=headerImage.naturalWidth*scale,headerH=headerImage.naturalHeight*scale;
+    doc.addImage(headerData,'PNG',(pageWidth-headerW)/2,6,headerW,headerH);
+    doc.setFont('helvetica','bold');doc.setFontSize(16);doc.setTextColor(7,91,69);
+    doc.text('Monthly Ranking Report',14,headerH+14);
+    doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(65,91,78);
+    doc.text('Report Month: '+monthLabel+'   |   Students: '+rows.length,14,headerH+20);
+    tableStart=headerH+26;
+   }
+  }catch(error){console.warn('Institution header image unavailable for PDF',error)}
+  doc.autoTable({startY:tableStart,head:[['Rank','Student Name','Cleanliness','Discipline','Attendance','Worship','Hifz','Exam','Total']],body:body.length?body:[['','','','','','','','','No students found']],theme:'grid',margin:{left:10,right:10,bottom:14},styles:{font:'helvetica',fontSize:8,cellPadding:2.2,textColor:[25,59,47],lineColor:[213,228,218],lineWidth:.2,overflow:'linebreak'},headStyles:{fillColor:[229,244,235],textColor:[23,75,56],fontStyle:'bold'},columnStyles:{0:{cellWidth:13,halign:'center'},1:{cellWidth:48,halign:'left'},2:{halign:'center'},3:{halign:'center'},4:{halign:'center'},5:{halign:'center'},6:{halign:'center'},7:{halign:'center'},8:{fontStyle:'bold',halign:'center'}},didParseCell:data=>{if(data.section==='body'&&data.column.index===0)data.cell.text=[]},didDrawCell:data=>{if(data.section==='body'&&data.column.index===0){const rank=Number(data.row.raw[0]),cx=data.cell.x+data.cell.width/2,cy=data.cell.y+data.cell.height/2;const fill=rank===1?[212,175,55]:rank===2?[160,170,180]:rank===3?[176,115,74]:[226,235,230];doc.setFillColor(fill[0],fill[1],fill[2]);doc.circle(cx,cy,3.1,'F');doc.setFont('helvetica','bold');doc.setFontSize(7);doc.setTextColor(rank<=3?255:32,rank<=3?255:68,rank<=3?255:54);doc.text(String(rank),cx,cy+1,{align:'center'})}},didDrawPage:()=>{doc.setFontSize(8);doc.setTextColor(113,134,123);doc.text('Quran Journey · '+monthLabel,pageWidth-10,doc.internal.pageSize.getHeight()-5,{align:'right'})}});
   const blob=doc.output('blob');
   if(!(blob instanceof Blob)||blob.size<500)throw new Error('Generated PDF is empty or incomplete.');
   const url=URL.createObjectURL(blob);
