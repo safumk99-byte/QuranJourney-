@@ -3015,22 +3015,20 @@ def _target_period(student: Student, kind: str, today: date, holidays: list[Cale
                 "remaining": 0, "working_days": 0,
                 "total_working_days": 0, "status": "Not started"}
 
-    rows = db.execute(
-        select(ReadingEntry.entry_date, ReadingEntry.pages).where(
+    rows = db.scalars(
+        select(ReadingEntry).where(
             ReadingEntry.student_id == student.id,
             ReadingEntry.entry_date >= calculation_start,
             ReadingEntry.entry_date <= today,
-        )
+        ).order_by(ReadingEntry.entry_date, ReadingEntry.id)
     ).all()
-    pages_by_date = {}
-    for entry_day, page_value in rows:
-        pages_by_date[entry_day] = pages_by_date.get(entry_day, 0.0) + reading_page_count(page_value)
 
     cursor = (
         calculation_start - timedelta(days=(calculation_start.weekday() - 5) % 7)
         if kind == "week" else calculation_start.replace(day=1)
     )
     carry = 0.0
+    previous_cumulative_completed = 0.0
     current = None
     while cursor <= end:
         if kind == "week":
@@ -3067,10 +3065,19 @@ def _target_period(student: Student, kind: str, today: date, holidays: list[Cale
         working_target_days = max(0, eligible_days - closed_in_target_window)
         period_base = required_daily * working_target_days
         effective_end = min(period_end, today)
-        completed = sum(
-            value for entry_day, value in pages_by_date.items()
-            if effective_start <= entry_day <= effective_end
-        ) if effective_end >= effective_start else 0.0
+        cumulative_entries = [
+            entry for entry in rows
+            if entry.entry_date <= effective_end
+        ] if effective_end >= calculation_start else []
+        cumulative_completed = _actual_completed_pages_from_entries(
+            cumulative_entries,
+            sum(reading_page_count(entry.pages) for entry in cumulative_entries),
+        )
+        # Use the increase in unique coverage, not the sum of entry page
+        # estimates. This prevents overlapping ranges from counting again
+        # in the same period or in a later carry-forward period.
+        completed = max(0.0, cumulative_completed - previous_cumulative_completed)
+        previous_cumulative_completed = cumulative_completed
         carry_in = round(carry, 2)
         base_target = round(period_base, 2)
         total_target = round(base_target + carry_in, 2)
