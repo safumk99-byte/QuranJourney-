@@ -3,9 +3,9 @@ from datetime import date
 import main
 
 
-def _student(db):
+def _student(db, student_code="TARGET-001"):
     student = main.Student(
-        student_code="TARGET-001",
+        student_code=student_code,
         name="Target Test Student",
         class_name="Hifz A",
         total_pages=604,
@@ -251,6 +251,54 @@ def test_resume_all_targets_resumes_class_pauses_and_skips_same_day_start(client
         assert by_student[first_id].end_date == today - main.timedelta(days=1)
         assert by_student[second_id].end_date == today - main.timedelta(days=1)
         assert by_student[third_id].end_date is None
+
+def test_class_target_reset_supports_exceptions_and_preserves_student_progress(client):
+    token = client.post("/auth/login", json={"login_id": "test_teacher", "password": "Test-Teacher-Password-123!"}).json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+    with main.SessionLocal() as db:
+        first = _student(db, student_code="TARGET-RESET-1")
+        second = _student(db, student_code="TARGET-RESET-2")
+        third = _student(db, student_code="TARGET-RESET-3")
+        class_name = first.class_name
+        second.class_name = class_name
+        third.class_name = class_name
+        first_id, second_id, third_id = first.id, second.id, third.id
+        before = {sid: (db.get(main.Student, sid).completed_pages, db.get(main.Student, sid).current_juz) for sid in (first_id, second_id, third_id)}
+        db.add(main.ReadingEntry(student_id=first_id, entry_date=main.datetime.now(main.ZoneInfo("Asia/Kolkata")).date(), pages="2"))
+        db.commit()
+    response = client.post("/targets/classes/reset", headers=headers, json={"class_name": class_name, "except_student_ids": [second_id]})
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["reset_count"] == 2
+    assert payload["except_count"] == 1
+    with main.SessionLocal() as db:
+        rows = db.query(main.TargetReset).filter(main.TargetReset.batch_id == payload["batch_id"]).all()
+        assert {row.student_id for row in rows} == {first_id, third_id}
+        assert all(row.action_type == "class" and row.actor_user_id is not None for row in rows)
+        assert db.query(main.ReadingEntry).filter_by(student_id=first_id).count() == 1
+        for sid in (first_id, second_id, third_id):
+            student = db.get(main.Student, sid)
+            assert (student.completed_pages, student.current_juz) == before[sid]
+    history = client.get("/targets/resets", headers=headers)
+    assert history.status_code == 200
+    assert len([row for row in history.json() if row["batch_id"] == payload["batch_id"]]) == 2
+
+
+def test_reset_rejects_future_date_and_exception_outside_class(client):
+    token = client.post("/auth/login", json={"login_id": "test_teacher", "password": "Test-Teacher-Password-123!"}).json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+    with main.SessionLocal() as db:
+        student = _student(db, student_code="TARGET-RESET-4")
+        class_name = student.class_name
+        other = _student(db, student_code="TARGET-RESET-5")
+        other.class_name = "Different class"
+        other_id = other.id
+        db.commit()
+    future = (main.datetime.now(main.ZoneInfo("Asia/Kolkata")).date() + main.timedelta(days=1)).isoformat()
+    assert client.post("/targets/students/"+str(student.id)+"/reset", headers=headers, json={"reset_date": future}).status_code == 422
+    response = client.post("/targets/classes/reset", headers=headers, json={"class_name": class_name, "except_student_ids": [other_id]})
+    assert response.status_code == 422
+
 
 def test_individual_target_reset_starts_weekly_and_monthly_progress_from_zero(client):
     token = client.post("/auth/login", json={"login_id": "test_teacher", "password": "Test-Teacher-Password-123!"}).json()["access_token"]
