@@ -360,3 +360,25 @@ def test_target_three_year_pace_uses_deduplicated_actual_completed_pages(client)
         assert actual < 2
         assert result["completed"] == actual
         assert result["base_target"] == round(required_daily * result["total_working_days"], 2)
+
+
+
+def test_weekly_and_monthly_targets_reuse_reading_progress_within_request(client, monkeypatch):
+    with main.SessionLocal() as db:
+        student = _student(db, student_code="TARGET-CACHE-001")
+        calls = 0
+        original = main._actual_completed_pages_from_entries
+
+        def counted(entries, baseline=0):
+            nonlocal calls
+            calls += 1
+            return original(entries, baseline)
+
+        monkeypatch.setattr(main, "_actual_completed_pages_from_entries", counted)
+        holidays = db.query(main.CalendarHoliday).all()
+
+        main._target_period(student, "week", date(2026, 11, 11), holidays, db)
+        main._target_period(student, "month", date(2026, 11, 11), holidays, db)
+
+        # Both target periods share the same request-scoped lifetime progress.
+        assert calls == 1
