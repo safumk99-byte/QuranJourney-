@@ -3004,9 +3004,9 @@ def _target_period(student: Student, kind: str, today: date, holidays: list[Cale
         .order_by(TargetReset.reset_date.desc(), TargetReset.id.desc())
         .limit(1)
     )
-    # The reset date itself is the zero point; only readings from the following
-    # calendar day count toward the new target period.
-    reset_effective_start = latest_reset + timedelta(days=1) if latest_reset else TARGET_CARRY_RESET_DATE
+    # The reset date is included in the new target period, so readings recorded
+    # on the reset day count toward the fresh weekly/monthly progress.
+    reset_effective_start = latest_reset if latest_reset else TARGET_CARRY_RESET_DATE
     calculation_start = max(start_date, TARGET_CARRY_RESET_DATE, reset_effective_start)
     if calculation_start > today or calculation_start > target_date:
         return {"period_start": start.isoformat(), "period_end": end.isoformat(),
