@@ -360,3 +360,38 @@ def test_target_three_year_pace_uses_deduplicated_actual_completed_pages(client)
         assert actual < 2
         assert result["completed"] == actual
         assert result["base_target"] == round(required_daily * result["total_working_days"], 2)
+
+
+
+def test_class_target_reset_clears_weekly_and_monthly_carry_forward(client):
+    token = client.post("/auth/login", json={"login_id": "test_teacher", "password": "Test-Teacher-Password-123!"}).json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+    with main.SessionLocal() as db:
+        student = _student(db, student_code="TARGET-CLASS-RESET-SUMMARY")
+        today = main.datetime.now(main.ZoneInfo("Asia/Kolkata")).date()
+        # Existing historical entries establish progress before the reset.
+        db.add_all([
+            main.ReadingEntry(student_id=student.id, entry_date=today - main.timedelta(days=8), pages="4"),
+            main.ReadingEntry(student_id=student.id, entry_date=today - main.timedelta(days=2), pages="2"),
+        ])
+        db.commit()
+        student_id = student.id
+        class_name = student.class_name
+
+    response = client.post("/targets/classes/reset", headers=headers, json={"class_name": class_name})
+    assert response.status_code == 200, response.text
+
+    with main.SessionLocal() as db:
+        reset = db.query(main.TargetReset).filter_by(student_id=student_id).order_by(main.TargetReset.id.desc()).first()
+        assert reset is not None
+        assert reset.reset_date == today
+        student = db.get(main.Student, student_id)
+        weekly = main._target_period(student, "week", today, [], db)
+        monthly = main._target_period(student, "month", today, [], db)
+        assert weekly["carry_in"] == 0
+        assert monthly["carry_in"] == 0
+        # Historical entries remain stored, but pre-reset pages are not counted
+        # in the new weekly/monthly progress window.
+        assert db.query(main.ReadingEntry).filter_by(student_id=student_id).count() == 2
+        assert weekly["completed"] == 0
+        assert monthly["completed"] == 0
