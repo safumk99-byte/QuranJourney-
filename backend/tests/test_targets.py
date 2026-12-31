@@ -426,3 +426,62 @@ def test_reset_all_students_resets_every_active_class_and_preserves_history(clie
         assert all(row.reset_date == today for row in rows)
         assert db.query(main.TargetReset).filter_by(student_id=inactive_id).count() == 0
         assert db.query(main.ReadingEntry).filter_by(student_id=first_id).count() == 1
+
+
+
+def test_reset_all_students_supports_exclusions_and_audits_actual_classes(client):
+    token = client.post("/auth/login", json={"login_id": "test_teacher", "password": "Test-Teacher-Password-123!"}).json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+    today = main.datetime.now(main.ZoneInfo("Asia/Kolkata")).date()
+    with main.SessionLocal() as db:
+        first = _student(db, student_code="TARGET-RESET-ALL-EX-1")
+        second = _student(db, student_code="TARGET-RESET-ALL-EX-2")
+        second.class_name = "Hifz B"
+        excluded = _student(db, student_code="TARGET-RESET-ALL-EX-3")
+        excluded.class_name = "Hifz C"
+        excluded_id = excluded.id
+        db.commit()
+        expected_classes = {first.id: "Hifz A", second.id: "Hifz B"}
+
+    response = client.post("/targets/classes/reset", headers=headers, json={
+        "class_name": "All students",
+        "except_student_ids": [excluded_id],
+        "reset_date": today.isoformat(),
+    })
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["reset_count"] == 2
+    assert payload["except_count"] == 1
+    with main.SessionLocal() as db:
+        rows = db.query(main.TargetReset).filter_by(batch_id=payload["batch_id"]).all()
+        assert {row.student_id: row.class_name for row in rows} == expected_classes
+        assert db.query(main.TargetReset).filter_by(student_id=excluded_id).count() == 0
+
+
+def test_reset_all_students_rejects_future_date_and_empty_active_scope(client):
+    token = client.post("/auth/login", json={"login_id": "test_teacher", "password": "Test-Teacher-Password-123!"}).json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+    today = main.datetime.now(main.ZoneInfo("Asia/Kolkata")).date()
+    future = (today + main.timedelta(days=1)).isoformat()
+    with main.SessionLocal() as db:
+        _student(db, student_code="TARGET-RESET-ALL-FUTURE")
+    future_response = client.post("/targets/classes/reset", headers=headers, json={
+        "class_name": "All students", "except_student_ids": [], "reset_date": future
+    })
+    assert future_response.status_code == 422
+
+    with main.SessionLocal() as db:
+        for student in db.query(main.Student).filter(main.Student.student_code == "TARGET-RESET-ALL-FUTURE"):
+            student.is_active = False
+        db.commit()
+    empty_response = client.post("/targets/classes/reset", headers=headers, json={
+        "class_name": "All students", "except_student_ids": [], "reset_date": today.isoformat()
+    })
+    assert empty_response.status_code == 404
+
+
+def test_reset_all_students_requires_teacher_authentication(client):
+    response = client.post("/targets/classes/reset", json={
+        "class_name": "All students", "except_student_ids": []
+    })
+    assert response.status_code in (401, 403)
