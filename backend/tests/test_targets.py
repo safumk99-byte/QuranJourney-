@@ -285,3 +285,28 @@ def test_individual_target_reset_starts_weekly_and_monthly_progress_from_zero(cl
         assert weekly["completed"] == 0
         assert monthly["completed"] == 0
 
+
+
+def test_target_three_year_pace_uses_deduplicated_actual_completed_pages(client):
+    with main.SessionLocal() as db:
+        student = _student(db)
+        # Repeated Ayah coverage must not be treated as two completed pages.
+        db.add_all([
+            main.ReadingEntry(
+                student_id=student.id, entry_date=date(2026, 11, 9), pages="1",
+                start_surah=1, start_ayah=1, end_surah=1, end_ayah=7,
+            ),
+            main.ReadingEntry(
+                student_id=student.id, entry_date=date(2026, 11, 10), pages="1",
+                start_surah=1, start_ayah=1, end_surah=1, end_ayah=7,
+            ),
+        ])
+        db.commit()
+        entries = db.query(main.ReadingEntry).filter_by(student_id=student.id).all()
+        actual = main._actual_completed_pages_from_entries(entries, student.completed_pages)
+        today = date(2026, 11, 11)
+        target_date = date(2029, 11, 1)
+        required_daily = (student.total_pages - actual) / (target_date - today).days
+        result = main._target_period(student, "week", today, [], db)
+        assert actual < 2
+        assert result["base_target"] == round(required_daily * result["total_working_days"], 2)
