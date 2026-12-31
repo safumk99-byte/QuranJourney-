@@ -1,7 +1,7 @@
 (()=>{'use strict';
 const $=id=>document.getElementById(id);
 const auth=window.QuranJourneyAuth;
-let students=[],summaries=[],pauses=[],busy=false,controlBusy=false;
+let students=[],summaries=[],pauses=[],resets=[],busy=false,controlBusy=false;
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pages=value=>{const n=Number(value);return Number.isFinite(n)?n.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})+' pages':'—'};
 const dateLabel=value=>{if(!value)return '';const d=new Date(String(value).slice(0,10)+'T12:00:00');return Number.isNaN(d.getTime())?'':d.toLocaleDateString('en-IN',{day:'numeric',month:'short'})};
@@ -73,6 +73,39 @@ async function pauseClassExceptSelected(){
  }catch(error){setPauseMessage(error?.message||'Could not pause class targets. Please try again.',true)}
  finally{controlBusy=false;renderPauseControls();renderBulkExceptOptions()}
 }
+function populateResetClasses(){
+ const select=$('targetResetClass'),old=select.value,classes=[...new Set(students.map(s=>String(s.class_name||'Unassigned class').trim()))].sort((a,b)=>a.localeCompare(b));
+ select.innerHTML='<option value="">Select class</option>'+classes.map(c=>'<option value="'+esc(c)+'">'+esc(c)+'</option>').join('');
+ if(classes.includes(old))select.value=old;renderResetExceptOptions();
+}
+function renderResetExceptOptions(){
+ const className=$('targetResetClass').value,selected=new Set([...$('targetResetExcept').selectedOptions].map(o=>o.value));
+ const members=students.filter(s=>String(s.class_name||'Unassigned class').trim()===className);
+ $('targetResetExcept').innerHTML=members.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.name)+'</option>').join('');
+ [...$('targetResetExcept').options].forEach(o=>o.selected=selected.has(o.value));
+ $('resetClassTargets').disabled=!className||members.length===0||members.length===[...$('targetResetExcept').selectedOptions].length||controlBusy;
+}
+function renderResetHistory(){
+ const rows=resets;
+ $('targetResetHistory').innerHTML=rows.length?'<div class="target-history-list">'+rows.map(r=>'<article class="target-history-item"><div><strong>'+esc(dateLabel(r.reset_date))+' · '+esc(r.student_name)+'</strong><small>'+esc(r.class_name||'Unassigned class')+' · '+(r.action_type==='class'?'Class reset':'Individual reset')+' · By '+esc(r.performed_by||'Unknown')+'</small></div><span class="target-history-status">Reset</span></article>').join('')+'</div>':'<p class="note">No reset history.</p>';
+}
+async function resetClassTargets(){
+ if(controlBusy)return;const className=$('targetResetClass').value,exceptStudentIds=[...$('targetResetExcept').selectedOptions].map(o=>Number(o.value)),resetDate=$('targetResetDate').value||null;
+ const members=students.filter(s=>String(s.class_name||'Unassigned class').trim()===className),count=members.length-exceptStudentIds.length;
+ if(!className||count<1){setPauseMessage('Select a class and leave at least one student included.',true);return}
+ if(!window.confirm('Reset Weekly and Monthly targets for '+count+' student(s) in '+className+'? '+exceptStudentIds.length+' selected student(s) will be excluded. Quran history, lifetime pages and Current Juz will remain unchanged.'))return;
+ controlBusy=true;renderPauseControls();renderResetExceptOptions();setPauseMessage('Resetting class targets…');
+ try{
+  const result=await auth.api('/targets/classes/reset',{method:'POST',body:JSON.stringify({class_name:className,except_student_ids:exceptStudentIds,reset_date:resetDate})});
+  await Promise.all([loadPauseControls(),load(),loadResetHistory()]);
+  setPauseMessage('Reset '+result.reset_count+' student(s) in '+className+'. Excluded '+result.except_count+' student(s).');
+ }catch(error){setPauseMessage(error?.message||'Could not reset class targets.',true)}
+ finally{controlBusy=false;renderPauseControls();renderResetExceptOptions()}
+}
+async function loadResetHistory(){
+ try{const rows=await auth.api('/targets/resets');resets=Array.isArray(rows)?rows:[];renderResetHistory()}
+ catch(error){$('targetResetHistory').innerHTML='<p class="note">Could not load reset history. '+esc(error?.message||'')+'</p>'}
+}
 function renderPauseControls(){
  populateBulkPauseOptions();
  const student=selectedStudent(),active=pauses.find(p=>String(p.student_id)===String(student?.id)&&p.active);
@@ -80,12 +113,13 @@ function renderPauseControls(){
  $('pauseStudentTarget').disabled=!student||!!active||controlBusy;
  $('resumeStudentTarget').disabled=!student||!active||controlBusy;
  $('resetStudentTargets').disabled=!student||controlBusy;
+ renderResetExceptOptions();
  const history=pauses.filter(p=>String(p.student_id)===String(student?.id));
  $('targetPauseHistory').innerHTML=!student?'<p class="note">Select a student to view history.</p>':history.length?'<div class="target-history-list">'+history.map(p=>'<article class="target-history-item"><div><strong>'+esc(dateLabel(p.start_date))+' – '+(p.end_date?esc(dateLabel(p.end_date)):'Present')+'</strong><small>'+esc(p.reason)+'</small></div><span class="target-history-status '+(p.active?'is-paused':'')+'">'+(p.active?'Paused':'Resumed')+'</span></article>').join('')+'</div>':'<p class="note">No pause history for this student.</p>';
 }
 async function loadPauseControls(){
  const [rows,history]=await Promise.all([auth.api('/students'),auth.api('/targets/pauses')]);
- students=Array.isArray(rows)?rows:students;pauses=Array.isArray(history)?history:[];
+ students=Array.isArray(rows)?rows:students;pauses=Array.isArray(history)?history:[];populateResetClasses();
  const select=$('targetControlStudent'),old=select.value;
  select.innerHTML='<option value="">Select student</option>'+students.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.name)+' · '+esc(s.class_name||'Unassigned class')+'</option>').join('');
  if(students.some(s=>String(s.id)===old))select.value=old;
@@ -111,8 +145,8 @@ async function resetSelectedStudentTargets(){
  if(!window.confirm('Reset Weekly and Monthly Target progress for '+student.name+' to zero from today? Previous Quran reading history and lifetime completed pages will remain unchanged.'))return;
  controlBusy=true;renderPauseControls();setPauseMessage('Resetting weekly and monthly targets…');
  try{
-  const result=await auth.api('/targets/students/'+encodeURIComponent(student.id)+'/reset',{method:'POST',body:JSON.stringify({})});
-  await load();
+  const result=await auth.api('/targets/students/'+encodeURIComponent(student.id)+'/reset',{method:'POST',body:JSON.stringify({reset_date:$('targetResetDate').value||null})});
+  await Promise.all([load(),loadResetHistory()]);
   setPauseMessage('Weekly and Monthly Target progress reset to zero for '+student.name+'. Reading history was preserved.');
  }catch(error){setPauseMessage(error?.message||'Could not reset this student’s targets. Please try again.',true)}
  finally{controlBusy=false;renderPauseControls()}
@@ -131,5 +165,8 @@ function render(){
  $('targetsEmpty').hidden=visible.length!==0;
 }
 async function load(){if(busy)return;busy=true;$('refreshTargets').disabled=true;$('refreshTargets').textContent='Loading…';setMessage('Loading student targets…');$('targetsTableWrap').hidden=true;$('targetsEmpty').hidden=true;try{const [studentRows,targetRows]=await Promise.all([auth.api('/students'),auth.api('/targets/summary')]);students=Array.isArray(studentRows)?studentRows:[];summaries=Array.isArray(targetRows)?targetRows:[];populateClasses();const sample=summaries[0];$('weeklyPeriod').textContent=sample?.weekly?periodLabel(sample.weekly):'Current week';$('monthlyPeriod').textContent=sample?.monthly?periodLabel(sample.monthly):'Current month';setMessage('');render()}catch(error){setMessage('Could not load targets. '+(error?.message||'Please try again.'),true);$('targetCount').textContent='Unavailable'}finally{busy=false;$('refreshTargets').disabled=false;$('refreshTargets').textContent='↻ Refresh'}}
-$('targetSearch').addEventListener('input',render);$('targetClass').addEventListener('change',render);$('refreshTargets').addEventListener('click',load);$('targetControlStudent').addEventListener('change',renderPauseControls);$('targetPauseClass').addEventListener('change',renderBulkExceptOptions);$('pauseClassExcept').addEventListener('click',pauseClassExceptSelected);$('pauseAllTargets').addEventListener('click',()=>bulkClassTargetAction('pause'));$('resumeAllTargets').addEventListener('click',()=>bulkClassTargetAction('resume'));$('pauseStudentTarget').addEventListener('click',()=>changeTargetPause('pause'));$('resumeStudentTarget').addEventListener('click',()=>changeTargetPause('resume'));$('resetStudentTargets').addEventListener('click',resetSelectedStudentTargets);$('targetPauseDate').value=new Date().toLocaleDateString('en-CA');loadPauseControls().catch(error=>setPauseMessage(error?.message||'Could not load pause history.',true));load();
+$('targetResetDate').value=new Date().toLocaleDateString('en-CA');
+$('targetResetClass').addEventListener('change',renderResetExceptOptions);
+$('resetClassTargets').addEventListener('click',resetClassTargets);
+$('targetSearch').addEventListener('input',render);$('targetClass').addEventListener('change',render);$('refreshTargets').addEventListener('click',load);$('targetControlStudent').addEventListener('change',renderPauseControls);$('targetPauseClass').addEventListener('change',renderBulkExceptOptions);$('pauseClassExcept').addEventListener('click',pauseClassExceptSelected);$('pauseAllTargets').addEventListener('click',()=>bulkClassTargetAction('pause'));$('resumeAllTargets').addEventListener('click',()=>bulkClassTargetAction('resume'));$('pauseStudentTarget').addEventListener('click',()=>changeTargetPause('pause'));$('resumeStudentTarget').addEventListener('click',()=>changeTargetPause('resume'));$('resetStudentTargets').addEventListener('click',resetSelectedStudentTargets);$('targetPauseDate').value=new Date().toLocaleDateString('en-CA');loadPauseControls().catch(error=>setPauseMessage(error?.message||'Could not load pause history.',true));loadResetHistory();load();
 })();
