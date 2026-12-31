@@ -47,7 +47,7 @@ if(window.QuranJourneyAuth.requireRole(['teacher'])) document.documentElement.st
     <label>Pause reason<input id="targetBulkPauseReason" type="text" maxlength="240" placeholder="e.g. Class break"></label>
     <div class="target-control-actions"><button id="pauseAllTargets" class="btn primary" type="button" disabled>Pause All</button><button id="resumeAllTargets" class="btn secondary" type="button" disabled>Resume All</button><button id="pauseClassExcept" class="btn secondary" type="button" disabled>Pause Except Selected</button></div>
   </div>
-    <p class="target-control-note">Individual and class-wide pauses preserve completed pages and carry-forward. Paused dates are excluded from target working days. Reset Weekly &amp; Monthly starts the selected student's target progress and carry-forward from zero from today; Quran reading history and lifetime completed pages remain unchanged.</p>
+    <p class="target-control-note">Individual and class-wide pauses preserve completed pages and carry-forward. Paused dates are excluded from target working days. Reset Weekly &amp; Monthly starts the selected student's target progress and carry-forward from zero from the selected reset date; Quran reading history and lifetime completed pages remain unchanged.</p>
     <div class="target-control-grid" aria-label="Class target reset">
       <label>Class to reset<select id="targetResetClass"><option value="">Select class</option></select></label>
       <label>Reset date<input id="targetResetDate" type="date"></label>
