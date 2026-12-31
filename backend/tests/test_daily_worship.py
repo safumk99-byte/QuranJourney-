@@ -72,3 +72,21 @@ def test_daily_worship_rejects_invalid_prayer_status(client):
         "records": [{"student_id": student["id"], "subh_status": "half"}],
     })
     assert response.status_code == 422
+
+
+
+def test_monthly_worship_ignores_legacy_manual_worship_points(client):
+    headers = login(client)
+    student = client.post("/students", headers=headers, json={
+        "student_code": "WOR-005", "name": "Manual Worship Must Be Ignored", "class_name": "Class A"
+    }).json()
+    saved = client.put("/students/" + str(student["id"]) + "/character-points", headers=headers, json={
+        "year": 2026, "month": 12,
+        "cleanliness_points": 8, "discipline_points": 9, "worship_points": 10,
+    })
+    assert saved.status_code == 200, saved.text
+
+    ranking = client.get("/points/monthly-ranking?year=2026&month=12", headers=headers)
+    assert ranking.status_code == 200
+    row = next(item for item in ranking.json() if item["student_id"] == student["id"])
+    assert row["worship_points"] == 0.0
