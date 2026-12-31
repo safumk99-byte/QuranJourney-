@@ -410,6 +410,7 @@ def test_reset_all_students_resets_every_active_class_and_preserves_history(clie
         inactive.is_active = False
         db.add(main.ReadingEntry(student_id=first.id, entry_date=today - main.timedelta(days=1), pages="2"))
         ids = {first.id, second.id}
+        first_id = first.id
         inactive_id = inactive.id
         db.commit()
 
@@ -424,4 +425,4 @@ def test_reset_all_students_resets_every_active_class_and_preserves_history(clie
         assert {row.student_id for row in rows} == ids
         assert all(row.reset_date == today for row in rows)
         assert db.query(main.TargetReset).filter_by(student_id=inactive_id).count() == 0
-        assert db.query(main.ReadingEntry).filter_by(student_id=next(iter(ids))).count() >= 0
+        assert db.query(main.ReadingEntry).filter_by(student_id=first_id).count() == 1
