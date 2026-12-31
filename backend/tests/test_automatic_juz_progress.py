@@ -310,3 +310,45 @@ def test_lesson_outside_five_juz_curriculum_does_not_add_final_juz_pages(client)
     progress = get_student(client, headers, student_id)
     assert progress["current_juz"] == 26
     assert progress["next_juz_pages"] == 0.0
+
+
+def test_actual_completed_pages_treats_reverse_surah_ranges_as_same_coverage():
+    from datetime import date
+    from main import ReadingEntry, _actual_completed_pages_from_entries
+
+    forward = ReadingEntry(
+        student_id=1, entry_date=date(2026, 11, 1), pages="1",
+        start_surah=112, start_ayah=1, end_surah=114, end_ayah=6,
+    )
+    reverse = ReadingEntry(
+        student_id=1, entry_date=date(2026, 11, 2), pages="1",
+        start_surah=114, start_ayah=6, end_surah=112, end_ayah=1,
+    )
+
+    forward_total = _actual_completed_pages_from_entries([forward], 1.0)
+    reverse_total = _actual_completed_pages_from_entries([reverse], 1.0)
+    combined_total = _actual_completed_pages_from_entries([forward, reverse], 2.0)
+
+    assert forward_total > 0
+    assert reverse_total == forward_total
+    assert combined_total == forward_total
+
+
+def test_students_api_exposes_deduplicated_progress_for_reverse_and_duplicate_ranges(client):
+    headers = login(client)
+    student_id = create_student(client, headers, "JUZ-REVERSE-API")
+    first = lesson(
+        client, headers, student_id,
+        start_surah=112, start_ayah=1, end_surah=114, end_ayah=6, pages="1",
+    )
+    assert first.status_code == 201, first.text
+
+    duplicate_reverse = lesson(
+        client, headers, student_id,
+        start_surah=114, start_ayah=6, end_surah=112, end_ayah=1, pages="1",
+    )
+    assert duplicate_reverse.status_code == 201, duplicate_reverse.text
+
+    progress = get_student(client, headers, student_id)
+    assert progress["actual_completed_pages"] > 0
+    assert progress["actual_completed_pages"] < 2
