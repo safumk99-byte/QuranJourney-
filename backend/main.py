@@ -3181,10 +3181,11 @@ def reset_class_targets(data: TargetBulkResetInput, user: User = Depends(require
     if reset_date > today:
         raise HTTPException(status_code=422, detail="Reset date cannot be in the future")
     query = select(Student).where(Student.is_active.is_(True))
-    query = query.where(Student.class_name.is_(None) if data.class_name == "Unassigned class" else Student.class_name == data.class_name)
+    if data.class_name != "All students":
+        query = query.where(Student.class_name.is_(None) if data.class_name == "Unassigned class" else Student.class_name == data.class_name)
     members = db.scalars(query.order_by(Student.id)).all()
     if not members:
-        raise HTTPException(status_code=404, detail="No active students found in the selected class")
+        raise HTTPException(status_code=404, detail="No active students found in the selected scope")
     allowed = allowed_student_ids(user, db)
     member_ids = {student.id for student in members}
     if allowed is not None and not member_ids.issubset(allowed):
@@ -3197,7 +3198,7 @@ def reset_class_targets(data: TargetBulkResetInput, user: User = Depends(require
         raise HTTPException(status_code=422, detail="At least one student must be included in the reset")
     batch_id = str(uuid.uuid4())
     rows = [TargetReset(student_id=student.id, reset_date=reset_date, action_type="class",
-                        class_name=data.class_name, actor_user_id=user.id, batch_id=batch_id) for student in targets]
+                        class_name=student.class_name, actor_user_id=user.id, batch_id=batch_id) for student in targets]
     db.add_all(rows)
     db.commit()
     return {"batch_id": batch_id, "class_name": data.class_name, "reset_date": reset_date.isoformat(),
