@@ -229,7 +229,35 @@ class TargetReset(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     student_id: Mapped[int] = mapped_column(ForeignKey("students.id", ondelete="CASCADE"), index=True)
     reset_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    action_type: Mapped[str] = mapped_column(String(20), nullable=False, default="individual")
+    class_name: Mapped[str | None] = mapped_column(String(100), nullable=True, index=True)
+    actor_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    batch_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class TargetResetInput(BaseModel):
+    reset_date: date | None = None
+
+class TargetBulkResetInput(BaseModel):
+    class_name: str = Field(min_length=1, max_length=100)
+    except_student_ids: list[int] = Field(default_factory=list)
+    reset_date: date | None = None
+
+    @field_validator("class_name")
+    @classmethod
+    def clean_reset_class(cls, value):
+        value = value.strip()
+        if not value:
+            raise ValueError("A class is required")
+        return value
+
+    @field_validator("except_student_ids")
+    @classmethod
+    def unique_reset_exceptions(cls, value):
+        if len(value) != len(set(value)):
+            raise ValueError("Duplicate except student IDs are not allowed")
+        return value
 
 
 class TargetPauseInput(BaseModel):
@@ -1459,6 +1487,18 @@ def adjust_completed_pages(db: Session, student_id: int, delta: float) -> None:
 @app.on_event("startup")
 def startup() -> None:
     Base.metadata.create_all(bind=engine)
+    # Additive reset audit migration for existing databases.
+    from sqlalchemy import inspect
+    reset_columns = {c["name"] for c in inspect(engine).get_columns("target_resets")}
+    with engine.begin() as conn:
+        if "action_type" not in reset_columns:
+            conn.execute(sql_text("ALTER TABLE target_resets ADD COLUMN action_type VARCHAR(20) NOT NULL DEFAULT 'individual'"))
+        if "class_name" not in reset_columns:
+            conn.execute(sql_text("ALTER TABLE target_resets ADD COLUMN class_name VARCHAR(100) NULL"))
+        if "actor_user_id" not in reset_columns:
+            conn.execute(sql_text("ALTER TABLE target_resets ADD COLUMN actor_user_id INTEGER NULL"))
+        if "batch_id" not in reset_columns:
+            conn.execute(sql_text("ALTER TABLE target_resets ADD COLUMN batch_id VARCHAR(36) NULL"))
     # Additive holiday scope migration for existing databases.
     from sqlalchemy import inspect
     holiday_columns = {c["name"] for c in inspect(engine).get_columns("calendar_holidays")}
@@ -3116,23 +3156,70 @@ def _target_period(student: Student, kind: str, today: date, holidays: list[Cale
     }
 
 @app.post("/targets/students/{student_id}/reset")
-def reset_student_targets(student_id: int, user: User = Depends(require_teacher), db: Session = Depends(get_db)):
+def reset_student_targets(student_id: int, data: TargetResetInput | None = None, user: User = Depends(require_teacher), db: Session = Depends(get_db)):
     check_student_access(student_id, user, db)
     student = db.get(Student, student_id)
     if student is None or not student.is_active:
         raise HTTPException(status_code=404, detail="Active student not found")
-    reset_date = datetime.now(ZoneInfo("Asia/Kolkata")).date()
-    row = TargetReset(student_id=student_id, reset_date=reset_date)
+    today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
+    reset_date = (data.reset_date if data else None) or today
+    if reset_date > today:
+        raise HTTPException(status_code=422, detail="Reset date cannot be in the future")
+    row = TargetReset(student_id=student_id, reset_date=reset_date, action_type="individual", class_name=student.class_name, actor_user_id=user.id)
     db.add(row)
     db.commit()
     db.refresh(row)
-    return {
-        "id": row.id,
-        "student_id": student_id,
-        "student_name": student.name,
-        "reset_date": reset_date.isoformat(),
-        "message": "Weekly and monthly target progress reset to zero from the reset date. Reading history is preserved.",
-    }
+    return {"id": row.id, "student_id": student_id, "student_name": student.name, "reset_date": reset_date.isoformat(),
+            "action_type": "individual", "class_name": student.class_name,
+            "message": "Weekly and monthly target progress reset from the selected date. Quran history, lifetime pages and Current Juz are preserved."}
+
+
+@app.post("/targets/classes/reset")
+def reset_class_targets(data: TargetBulkResetInput, user: User = Depends(require_teacher), db: Session = Depends(get_db)):
+    today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
+    reset_date = data.reset_date or today
+    if reset_date > today:
+        raise HTTPException(status_code=422, detail="Reset date cannot be in the future")
+    query = select(Student).where(Student.is_active.is_(True))
+    query = query.where(Student.class_name.is_(None) if data.class_name == "Unassigned class" else Student.class_name == data.class_name)
+    members = db.scalars(query.order_by(Student.id)).all()
+    if not members:
+        raise HTTPException(status_code=404, detail="No active students found in the selected class")
+    allowed = allowed_student_ids(user, db)
+    member_ids = {student.id for student in members}
+    if allowed is not None and not member_ids.issubset(allowed):
+        raise HTTPException(status_code=403, detail="You do not have access to every student in this class")
+    invalid_exceptions = set(data.except_student_ids) - member_ids
+    if invalid_exceptions:
+        raise HTTPException(status_code=422, detail="Except students must belong to the selected class")
+    targets = [student for student in members if student.id not in set(data.except_student_ids)]
+    if not targets:
+        raise HTTPException(status_code=422, detail="At least one student must be included in the reset")
+    batch_id = str(uuid.uuid4())
+    rows = [TargetReset(student_id=student.id, reset_date=reset_date, action_type="class",
+                        class_name=data.class_name, actor_user_id=user.id, batch_id=batch_id) for student in targets]
+    db.add_all(rows)
+    db.commit()
+    return {"batch_id": batch_id, "class_name": data.class_name, "reset_date": reset_date.isoformat(),
+            "reset_count": len(rows), "except_count": len(data.except_student_ids),
+            "student_ids": [student.id for student in targets],
+            "message": "Class weekly and monthly targets reset. Reading history, lifetime pages and Current Juz are preserved."}
+
+
+@app.get("/targets/resets")
+def list_target_resets(user: User = Depends(require_teacher), db: Session = Depends(get_db)):
+    allowed = allowed_student_ids(user, db)
+    query = select(TargetReset, Student, User).join(Student, Student.id == TargetReset.student_id).outerjoin(User, User.id == TargetReset.actor_user_id).order_by(TargetReset.created_at.desc(), TargetReset.id.desc())
+    rows = db.execute(query).all()
+    return [{
+        "id": reset.id, "student_id": student.id, "student_name": student.name,
+        "class_name": reset.class_name or student.class_name, "reset_date": reset.reset_date.isoformat(),
+        "action_type": reset.action_type or "individual", "batch_id": reset.batch_id,
+        "performed_by": actor.login_id if actor else "Unknown",
+        "created_at": reset.created_at.isoformat() if reset.created_at else None,
+    } for reset, student, actor in rows if allowed is None or student.id in allowed]
+
+
 
 
 @app.get("/targets/pauses")
