@@ -3024,13 +3024,23 @@ def _target_period(student: Student, kind: str, today: date, holidays: list[Cale
     target_days = (target_date - today).days
     # Use the same deduplicated Ayah-range progress exposed by /students.
     # The stored completed_pages value can be stale when lessons overlap.
-    all_reading_entries = db.scalars(
-        select(ReadingEntry).where(ReadingEntry.student_id == student.id)
-        .order_by(ReadingEntry.entry_date, ReadingEntry.id)
-    ).all()
-    actual_completed_pages = _actual_completed_pages_from_entries(
-        all_reading_entries, float(student.completed_pages or 0)
-    )
+    # Weekly and monthly summaries are calculated back-to-back for each student.
+    # Reuse the full reading history within this request instead of loading and
+    # deduplicating the same rows twice. Session.info is scoped to this request's
+    # SQLAlchemy session and cannot leak data across users or requests.
+    reading_cache = db.info.setdefault("_target_reading_progress_cache", {})
+    cached_progress = reading_cache.get(student.id)
+    if cached_progress is None:
+        all_reading_entries = db.scalars(
+            select(ReadingEntry).where(ReadingEntry.student_id == student.id)
+            .order_by(ReadingEntry.entry_date, ReadingEntry.id)
+        ).all()
+        actual_completed_pages = _actual_completed_pages_from_entries(
+            all_reading_entries, float(student.completed_pages or 0)
+        )
+        cached_progress = (all_reading_entries, actual_completed_pages)
+        reading_cache[student.id] = cached_progress
+    all_reading_entries, actual_completed_pages = cached_progress
     remaining_pages = max(0.0, float(student.total_pages or 0) - actual_completed_pages)
     required_daily = remaining_pages / target_days if remaining_pages > 0 and target_days > 0 else 0.0
     # Both weekly and monthly targets use the same six-day study calendar.
