@@ -1,7 +1,7 @@
 (()=>{'use strict';
 const $=id=>document.getElementById(id);
 const auth=window.QuranJourneyAuth;
-let students=[],summaries=[],pauses=[],resets=[],busy=false,controlBusy=false;
+let students=[],summaries=[],pauses=[],resets=[],loadQueue=Promise.resolve(),controlBusy=false;
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pages=value=>{const n=Number(value);return Number.isFinite(n)?n.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})+' pages':'—'};
 const dateLabel=value=>{if(!value)return '';const d=new Date(String(value).slice(0,10)+'T12:00:00');return Number.isNaN(d.getTime())?'':d.toLocaleDateString('en-IN',{day:'numeric',month:'short'})};
@@ -164,7 +164,7 @@ function render(){
  $('targetsTableWrap').hidden=visible.length===0;
  $('targetsEmpty').hidden=visible.length!==0;
 }
-async function load(){if(busy)return;busy=true;$('refreshTargets').disabled=true;$('refreshTargets').textContent='Loading…';setMessage('Loading student targets…');$('targetsTableWrap').hidden=true;$('targetsEmpty').hidden=true;try{const [studentRows,targetRows]=await Promise.all([auth.api('/students'),auth.api('/targets/summary')]);students=Array.isArray(studentRows)?studentRows:[];summaries=Array.isArray(targetRows)?targetRows:[];populateClasses();const sample=summaries[0];$('weeklyPeriod').textContent=sample?.weekly?periodLabel(sample.weekly):'Current week';$('monthlyPeriod').textContent=sample?.monthly?periodLabel(sample.monthly):'Current month';setMessage('');render()}catch(error){setMessage('Could not load targets. '+(error?.message||'Please try again.'),true);$('targetCount').textContent='Unavailable'}finally{busy=false;$('refreshTargets').disabled=false;$('refreshTargets').textContent='↻ Refresh'}}
+function load(){const run=async()=>{$('refreshTargets').disabled=true;$('refreshTargets').textContent='Loading…';setMessage('Loading student targets…');$('targetsTableWrap').hidden=true;$('targetsEmpty').hidden=true;try{const [studentRows,targetRows]=await Promise.all([auth.api('/students',{cache:'no-store'}),auth.api('/targets/summary',{cache:'no-store'})]);if(!Array.isArray(studentRows)||!Array.isArray(targetRows))throw new Error('The server returned an unexpected target data format.');students=studentRows;summaries=targetRows;populateClasses();const sample=summaries[0];$('weeklyPeriod').textContent=sample?.weekly?periodLabel(sample.weekly):'Current week';$('monthlyPeriod').textContent=sample?.monthly?periodLabel(sample.monthly):'Current month';setMessage('');render()}catch(error){setMessage('Could not load targets. '+(error?.message||'Please try again.'),true);$('targetCount').textContent='Unavailable';$('targetsRows').innerHTML='';$('targetsTableWrap').hidden=true;$('targetsEmpty').hidden=true}finally{$('refreshTargets').disabled=false;$('refreshTargets').textContent='↻ Refresh'}};loadQueue=loadQueue.catch(()=>{}).then(run);return loadQueue}
 $('targetResetDate').value=new Date().toLocaleDateString('en-CA');
 $('targetResetClass').addEventListener('change',renderResetExceptOptions);
 $('resetClassTargets').addEventListener('click',resetClassTargets);
