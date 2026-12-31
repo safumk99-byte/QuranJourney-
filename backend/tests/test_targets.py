@@ -395,3 +395,34 @@ def test_class_target_reset_clears_weekly_and_monthly_carry_forward(client):
         assert db.query(main.ReadingEntry).filter_by(student_id=student_id).count() == 2
         assert weekly["completed"] == 0
         assert monthly["completed"] == 0
+
+
+
+def test_reset_all_students_resets_every_active_class_and_preserves_history(client):
+    token = client.post("/auth/login", json={"login_id": "test_teacher", "password": "Test-Teacher-Password-123!"}).json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+    today = main.datetime.now(main.ZoneInfo("Asia/Kolkata")).date()
+    with main.SessionLocal() as db:
+        first = _student(db, student_code="TARGET-RESET-ALL-1")
+        second = _student(db, student_code="TARGET-RESET-ALL-2")
+        second.class_name = "Another class"
+        inactive = _student(db, student_code="TARGET-RESET-ALL-3")
+        inactive.is_active = False
+        db.add(main.ReadingEntry(student_id=first.id, entry_date=today - main.timedelta(days=1), pages="2"))
+        ids = {first.id, second.id}
+        first_id = first.id
+        inactive_id = inactive.id
+        db.commit()
+
+    response = client.post("/targets/classes/reset", headers=headers, json={
+        "class_name": "All students", "except_student_ids": [], "reset_date": today.isoformat()
+    })
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["reset_count"] == 2
+    with main.SessionLocal() as db:
+        rows = db.query(main.TargetReset).filter_by(batch_id=payload["batch_id"]).all()
+        assert {row.student_id for row in rows} == ids
+        assert all(row.reset_date == today for row in rows)
+        assert db.query(main.TargetReset).filter_by(student_id=inactive_id).count() == 0
+        assert db.query(main.ReadingEntry).filter_by(student_id=first_id).count() == 1

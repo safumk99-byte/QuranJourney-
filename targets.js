@@ -10,6 +10,7 @@ function setMessage(message,error=false){const node=$('targetsMessage');node.tex
 function populateClasses(){const select=$('targetClass'),old=select.value,classes=[...new Set(students.map(s=>String(s.class_name||'Unassigned class').trim()))].sort((a,b)=>a.localeCompare(b));select.innerHTML='<option value="">All Classes</option>'+classes.map(c=>'<option value="'+esc(c)+'">'+esc(c)+'</option>').join('');if(classes.includes(old))select.value=old}
 function targetProgressCard(period,label,kind){if(!period)return '<article class="target-progress-card target-'+kind+'"><span class="target-period-kicker">'+label+'</span><p class="note">Target data unavailable</p></article>';const n=v=>Number.isFinite(Number(v))?Number(v):0,fmt=v=>n(v).toFixed(1),target=Math.max(0,n(period.target)),done=Math.max(0,n(period.completed)),left=Math.max(0,n(period.remaining)),base=Math.max(0,n(period.base_target)),carry=Math.max(0,n(period.carry_in)),pct=target>0?Math.min(100,Math.max(0,done/target*100)):(done>0?100:0),days=n(period.working_days),totalDays=n(period.total_working_days)||days,status=String(period.status||'—'),todayDate=new Date();todayDate.setHours(12,0,0,0);const end=period.period_end?new Date(String(period.period_end).slice(0,10)+'T12:00:00'):todayDate,remainingWorkDays=Math.max(0,totalDays-days),dayText=kind==='week'?days+' elapsed working days':days+' / '+totalDays+' working days elapsed';return '<article class="target-progress-card target-'+kind+'"><div class="target-progress-heading"><div><span class="target-period-kicker">'+label+' · '+esc(periodLabel(period))+'</span><strong>'+fmt(done)+' <small>/ '+fmt(target)+' pages</small></strong></div><span class="target-status">'+esc(status)+'</span></div><div class="target-progress-track" role="progressbar" aria-label="'+label+' completion" aria-valuemin="0" aria-valuemax="'+target+'" aria-valuenow="'+Math.min(done,target)+'" aria-valuetext="'+fmt(done)+' of '+fmt(target)+' pages completed"><span style="width:'+pct.toFixed(1)+'%"></span></div><div class="target-progress-numbers"><span>Completed <b>'+fmt(done)+' pages</b></span><span>Remaining <b>'+fmt(left)+' pages</b></span></div><div class="target-progress-breakdown"><span>New target <b>'+fmt(base)+'</b></span><span>Carry-forward <b>'+fmt(carry)+'</b></span><span>Total target <b>'+fmt(target)+'</b></span></div>'+(done>target?'<p class="target-overachievement">'+fmt(done-target)+' pages above target</p>':'')+'<small class="target-period-footnote">'+dayText+' · '+remainingWorkDays+' working days remaining</small></article>'}
 function selectedStudent(){return students.find(s=>String(s.id)===$('targetControlStudent').value)}
+function allStudentsSelected(){return $('targetControlStudent').value==='__all__'}
 function setPauseMessage(message,error=false){const node=$('targetPauseMessage');node.textContent=message;node.classList.toggle('is-error',error);node.hidden=!message}
 function populateBulkPauseOptions(){
  const classSelect=$('targetPauseClass'),oldClass=classSelect.value;
@@ -109,10 +110,12 @@ async function loadResetHistory(){
 function renderPauseControls(){
  populateBulkPauseOptions();
  const student=selectedStudent(),active=pauses.find(p=>String(p.student_id)===String(student?.id)&&p.active);
- $('targetControlStatus').textContent=!student?'Select a student':active?'Target paused':'Target active';
- $('pauseStudentTarget').disabled=!student||!!active||controlBusy;
- $('resumeStudentTarget').disabled=!student||!active||controlBusy;
- $('resetStudentTargets').disabled=!student||controlBusy;
+ const allSelected=allStudentsSelected();
+ $('targetControlStatus').textContent=allSelected?'All '+students.length+' active students':!student?'Select a student':active?'Target paused':'Target active';
+ $('pauseStudentTarget').disabled=allSelected||!student||!!active||controlBusy;
+ $('resumeStudentTarget').disabled=allSelected||!student||!active||controlBusy;
+ $('resetStudentTargets').disabled=(!student&&!allSelected)||controlBusy;
+ $('resetStudentTargets').textContent=allSelected?'Reset All Students':'Reset Weekly & Monthly';
  renderResetExceptOptions();
  const history=pauses.filter(p=>String(p.student_id)===String(student?.id));
  $('targetPauseHistory').innerHTML=!student?'<p class="note">Select a student to view history.</p>':history.length?'<div class="target-history-list">'+history.map(p=>'<article class="target-history-item"><div><strong>'+esc(dateLabel(p.start_date))+' – '+(p.end_date?esc(dateLabel(p.end_date)):'Present')+'</strong><small>'+esc(p.reason)+'</small></div><span class="target-history-status '+(p.active?'is-paused':'')+'">'+(p.active?'Paused':'Resumed')+'</span></article>').join('')+'</div>':'<p class="note">No pause history for this student.</p>';
@@ -121,7 +124,7 @@ async function loadPauseControls(){
  const [rows,history]=await Promise.all([auth.api('/students'),auth.api('/targets/pauses')]);
  students=Array.isArray(rows)?rows:students;pauses=Array.isArray(history)?history:[];populateResetClasses();
  const select=$('targetControlStudent'),old=select.value;
- select.innerHTML='<option value="">Select student</option>'+students.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.name)+' · '+esc(s.class_name||'Unassigned class')+'</option>').join('');
+ select.innerHTML='<option value="">Select student</option><option value="__all__">All students ('+students.length+')</option>'+students.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.name)+' · '+esc(s.class_name||'Unassigned class')+'</option>').join('');
  if(students.some(s=>String(s.id)===old))select.value=old;
  renderPauseControls();
 }
@@ -141,13 +144,27 @@ async function changeTargetPause(action){
  finally{controlBusy=false;renderPauseControls()}
 }
 async function resetSelectedStudentTargets(){
- const student=selectedStudent();if(!student||controlBusy)return;
- if(!window.confirm('Reset Weekly and Monthly Target progress for '+student.name+' to zero from today? Previous Quran reading history and lifetime completed pages will remain unchanged.'))return;
+ const student=selectedStudent(),allSelected=allStudentsSelected();if((!student&&!allSelected)||controlBusy)return;
+ const resetDate=$('targetResetDate').value||null;
+ if(allSelected){
+  const count=students.length;
+  if(!count){setPauseMessage('No active students are available to reset.',true);return}
+  if(!window.confirm('Reset Weekly and Monthly Target progress for ALL '+count+' active students from the selected date? Previous Quran reading history, lifetime completed pages and Current Juz will remain unchanged.'))return;
+  controlBusy=true;renderPauseControls();setPauseMessage('Resetting targets for all students…');
+  try{
+   const result=await auth.api('/targets/classes/reset',{method:'POST',body:JSON.stringify({class_name:'All students',except_student_ids:[],reset_date:resetDate})});
+   await Promise.all([load(),loadResetHistory()]);
+   setPauseMessage('Reset Weekly and Monthly targets for all '+result.reset_count+' active students. Quran reading history was preserved.');
+  }catch(error){setPauseMessage(error?.message||'Could not reset all students’ targets.',true)}
+  finally{controlBusy=false;renderPauseControls()}
+  return;
+ }
+ if(!window.confirm('Reset Weekly and Monthly Target progress for '+student.name+' from the selected date? Previous Quran reading history and lifetime completed pages will remain unchanged.'))return;
  controlBusy=true;renderPauseControls();setPauseMessage('Resetting weekly and monthly targets…');
  try{
-  const result=await auth.api('/targets/students/'+encodeURIComponent(student.id)+'/reset',{method:'POST',body:JSON.stringify({reset_date:$('targetResetDate').value||null})});
+  await auth.api('/targets/students/'+encodeURIComponent(student.id)+'/reset',{method:'POST',body:JSON.stringify({reset_date:resetDate})});
   await Promise.all([load(),loadResetHistory()]);
-  setPauseMessage('Weekly and Monthly Target progress reset to zero for '+student.name+'. Reading history was preserved.');
+  setPauseMessage('Weekly and Monthly Target progress reset for '+student.name+'. Reading history was preserved.');
  }catch(error){setPauseMessage(error?.message||'Could not reset this student’s targets. Please try again.',true)}
  finally{controlBusy=false;renderPauseControls()}
 }
