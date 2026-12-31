@@ -2822,7 +2822,7 @@ def monthly_points_ranking(year: int = Query(ge=2000, le=2100), month: int = Que
         cleanliness = c.cleanliness_points if c else 10
         discipline = c.discipline_points if c else 10
         worship_data = worship_totals.get(st.id)
-        worship = round((worship_data["earned"] / (worship_data["days"] * 25)) * 10, 2) if worship_data and worship_data["days"] else (c.worship_points if c else 0)
+        worship = round((worship_data["earned"] / (worship_data["days"] * 25)) * 10, 2) if worship_data and worship_data["days"] else 0.0
         hifz = round(hifz_points.get(st.id, 0), 2)
         pareeksha = exams.get(st.id, 0)
         total = cleanliness + discipline + attendance + worship + hifz + pareeksha
