@@ -282,8 +282,9 @@ def test_individual_target_reset_starts_weekly_and_monthly_progress_from_zero(cl
         monthly = main._target_period(db.get(main.Student, student_id), "month", today, holidays, db)
         assert weekly["carry_in"] == 0
         assert monthly["carry_in"] == 0
-        assert weekly["completed"] == 0
-        assert monthly["completed"] == 0
+        # Reading recorded on the reset date is included in the fresh targets.
+        assert weekly["completed"] == 3
+        assert monthly["completed"] == 3
 
 
 
