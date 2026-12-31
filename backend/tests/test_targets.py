@@ -3,9 +3,9 @@ from datetime import date
 import main
 
 
-def _student(db):
+def _student(db, student_code="TARGET-001"):
     student = main.Student(
-        student_code="TARGET-001",
+        student_code=student_code,
         name="Target Test Student",
         class_name="Hifz A",
         total_pages=604,
@@ -256,9 +256,9 @@ def test_class_target_reset_supports_exceptions_and_preserves_student_progress(c
     token = client.post("/auth/login", json={"login_id": "test_teacher", "password": "Test-Teacher-Password-123!"}).json()["access_token"]
     headers = {"Authorization": f"Bearer {token}"}
     with main.SessionLocal() as db:
-        first = _student(db)
-        second = _student(db)
-        third = _student(db)
+        first = _student(db, student_code="TARGET-RESET-1")
+        second = _student(db, student_code="TARGET-RESET-2")
+        third = _student(db, student_code="TARGET-RESET-3")
         class_name = first.class_name
         second.class_name = class_name
         third.class_name = class_name
@@ -288,9 +288,9 @@ def test_reset_rejects_future_date_and_exception_outside_class(client):
     token = client.post("/auth/login", json={"login_id": "test_teacher", "password": "Test-Teacher-Password-123!"}).json()["access_token"]
     headers = {"Authorization": f"Bearer {token}"}
     with main.SessionLocal() as db:
-        student = _student(db)
+        student = _student(db, student_code="TARGET-RESET-4")
         class_name = student.class_name
-        other = _student(db)
+        other = _student(db, student_code="TARGET-RESET-5")
         other.class_name = "Different class"
         other_id = other.id
         db.commit()
