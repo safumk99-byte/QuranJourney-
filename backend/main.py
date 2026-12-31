@@ -3755,11 +3755,8 @@ def generate_exam(student_id: int, data: ExamGenerateInput, user: User = Depends
         start_juz = data.juz_no if data.exam_type == "juz" else data.start_juz
         end_juz = data.juz_no if data.exam_type == "juz" else data.end_juz
         juz_numbers = list(range(start_juz, end_juz + 1))
-        saved_ranges = db.scalars(select(ChallengeRange).where(ChallengeRange.student_id == student_id)).all()
-        saved_juz = {j for r in saved_ranges if r.start_juz and r.end_juz for j in range(r.start_juz, r.end_juz + 1)}
-        missing = [j for j in juz_numbers if j not in saved_juz]
-        if missing:
-            raise HTTPException(status_code=400, detail="Selected Juz range is not present in the student's saved Learning Range: " + ", ".join(map(str, missing)))
+        # Teacher-selected exam scope is authoritative. Learning Range is a
+        # progress-planning setting and must not restrict teacher-created exams.
         for juz_no in juz_numbers:
             for ref in _juz_ayah_refs(juz_no):
                 refs_by_key[(ref["surah"], ref["ayah"])] = (ref, f"Juz {juz_no}")
