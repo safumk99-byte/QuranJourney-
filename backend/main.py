@@ -2982,7 +2982,16 @@ def _target_period(student: Student, kind: str, today: date, holidays: list[Cale
         day=min(start_date.day, 28) if start_date.month == 2 and start_date.day == 29 else start_date.day,
     )
     target_days = (target_date - today).days
-    remaining_pages = max(0.0, float(student.total_pages or 0) - float(student.completed_pages or 0))
+    # Use the same deduplicated Ayah-range progress exposed by /students.
+    # The stored completed_pages value can be stale when lessons overlap.
+    all_reading_entries = db.scalars(
+        select(ReadingEntry).where(ReadingEntry.student_id == student.id)
+        .order_by(ReadingEntry.entry_date, ReadingEntry.id)
+    ).all()
+    actual_completed_pages = _actual_completed_pages_from_entries(
+        all_reading_entries, float(student.completed_pages or 0)
+    )
+    remaining_pages = max(0.0, float(student.total_pages or 0) - actual_completed_pages)
     required_daily = remaining_pages / target_days if remaining_pages > 0 and target_days > 0 else 0.0
     # Both weekly and monthly targets use the same six-day study calendar.
     # Friday is excluded from every target period; class/global No Class Days
