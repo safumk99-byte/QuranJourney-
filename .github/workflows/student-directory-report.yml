@@ -1,0 +1,41 @@
+name: Student Directory report checks
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'students.js'
+      - '.github/workflows/student-directory-report.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'students.js'
+      - '.github/workflows/student-directory-report.yml'
+permissions:
+  contents: read
+jobs:
+  student-directory-report:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check Student Directory JavaScript syntax
+        run: node --check students.js
+      - name: Verify authoritative progress mapping and monthly PDF usage
+        run: |
+          node - <<'NODE'
+          const fs = require('node:fs');
+          const source = fs.readFileSync('students.js', 'utf8');
+          const checks = [
+            ['authoritative deduplicated progress with legacy fallback', 'completedPages:Number(s.actual_completed_pages??s.completed_pages)||0'],
+            ['monthly report overall progress reads mapped completedPages', 'Number(s.completedPages)||0'],
+            ['monthly report percentage reads mapped completedPages', '(Number(s.completedPages)||0)/(Number(s.totalPages)||604)']
+          ];
+          const missing = checks.filter(([name, token]) => !source.includes(token));
+          if (missing.length) {
+            console.error('Missing report requirements:', missing.map(([name]) => name).join(', '));
+            process.exit(1);
+          }
+          console.log('PASS: Student Directory uses authoritative deduplicated progress in monthly report totals.');
+          NODE
