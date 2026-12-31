@@ -309,4 +309,5 @@ def test_target_three_year_pace_uses_deduplicated_actual_completed_pages(client)
         required_daily = (student.total_pages - actual) / (target_date - today).days
         result = main._target_period(student, "week", today, [], db)
         assert actual < 2
+        assert result["completed"] == actual
         assert result["base_target"] == round(required_daily * result["total_working_days"], 2)
